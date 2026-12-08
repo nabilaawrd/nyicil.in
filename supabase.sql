@@ -12,3 +12,5 @@ create policy "docs milik sendiri" on public.docs
   for all to authenticated
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+grant select, insert, update, delete on public.docs to authenticated;
