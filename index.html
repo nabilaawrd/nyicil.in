@@ -457,15 +457,17 @@ function avgInc() { const inc = S.inc.slice(-4); return inc.length ? Math.round(
 function prepCalc() {
   const t = todayISO(), cur = t.slice(0, 7);
   let d = monthData(cur), mine = d.mine.filter(o => remaining(o) > 0);
-  if (!mine.length) { d = monthData(shiftMonthKey(cur, 1)); mine = d.mine; }
+  if (!mine.length) { d = monthData(shiftMonthKey(cur, 1)); mine = d.mine.filter(o => remaining(o) > 0); }
   if (!mine.length) return null;
-  const last = mine.reduce((m, o) => o.due > m ? o.due : m, mine[0].due);
-  const weeks = Math.max(1, Math.ceil((diffDays(last, t) + 1) / 7));
-  const total = mine.reduce((s, o) => s + remaining(o), 0);
-  const othTotal = d.oth.filter(o => !o.reimbursed && o.due <= last).reduce((s, o) => s + remaining(o), 0);
-  const per = Math.ceil(total / weeks), perAll = Math.ceil((total + othTotal) / weeks), avg = avgInc();
-  const pct = avg > 0 ? Math.round(per / avg * 100) : null;
-  return { total, last, weeks, per, perAll, othTotal, avg, pct, status: prepStatus(pct) };
+  const by = {}; mine.forEach(o => { by[o.due] = (by[o.due] || 0) + remaining(o); });
+  let cum = 0;
+  const tiers = Object.keys(by).sort().map(due => { cum += by[due]; return { due, amt: by[due], cum, late: due < t }; });
+  const first = tiers[0], last = tiers[tiers.length - 1].due, total = cum;
+  const oth = d.oth.filter(o => !o.reimbursed);
+  const othTotal = oth.filter(o => o.due <= last).reduce((s, o) => s + remaining(o), 0);
+  const othFirst = oth.filter(o => o.due <= first.due).reduce((s, o) => s + remaining(o), 0);
+  const avg = avgInc(), pct = avg > 0 ? Math.round(first.amt / avg * 100) : null;
+  return { total, last, tiers, first, othTotal, othFirst, avg, pct, status: prepStatus(pct) };
 }
 function weekBuckets(n) {
   const t = todayISO(), out = [];
@@ -526,7 +528,7 @@ function vTagihan() {
     if (pc) {
       const col = { Aman: ['#DDF5E3', '#14633A'], Ketat: ['#FFE6D1', '#8A3200'], Kurang: ['#FFD9D2', '#8A1F10'] }[pc.status] || ['#ECE8FF', '#3B2FA0'];
       const st = pc.status ? (pc.status === 'Aman' ? ' Aman, sekitar ' + pc.pct + '% dari rata-rata gajianmu.' : pc.status === 'Ketat' ? ' Ketat, sekitar ' + pc.pct + '% dari rata-rata gajianmu.' : ' Lebih besar dari rata-rata gajianmu (' + pc.pct + '%).') : ' Belum termasuk talangan orang lain.';
-      h += '<button class="ban" data-act="siapkan" style="background:' + col[0] + ';color:' + col[1] + '"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span style="flex:1"><b>Sisihkan ' + rp(pc.per) + ' tiap gajian.</b> ' + pc.weeks + ' gajian lagi sebelum ' + esc(shortD(pc.last)) + '.' + esc(st) + '</span>' + CHEVR + '</button>';
+      h += '<button class="ban" data-act="siapkan" style="background:' + col[0] + ';color:' + col[1] + '"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span style="flex:1"><b>Siapkan ' + rp(pc.first.amt) + ' sebelum ' + esc(shortD(pc.first.due)) + '.</b>' + (pc.tiers.length > 1 ? ' Lalu ' + rp(pc.total - pc.first.amt) + ' sebelum ' + esc(shortD(pc.last)) + '.' : '') + esc(st) + '</span>' + CHEVR + '</button>';
     }
   }
   if (isCur) {
@@ -713,7 +715,8 @@ function vSiapkan() {
   const pc = prepCalc(), wk = weekBuckets(5), avg = avgInc();
   let h = '<div class="pg" style="padding-top:calc(24px + env(safe-area-inset-top))"><div class="col g4"><span class="dateline">Gajian, jajan, dan persiapan</span><h1 class="t">Duit</h1></div>' + duitTabs();
   if (pc) {
-    h += '<div class="hero" style="margin:0"><div style="font-size:13px;color:#CFCBF7">Untuk jatuh tempo sampai ' + esc(shortD(pc.last)) + ', sisihkan</div><div class="heroamt" style="font-size:34px">' + rp(pc.per) + '</div><div style="font-size:12px;line-height:1.5;color:#E6E3FF">dari tiap gajian, ' + pc.weeks + ' gajian lagi. Ini bagian punyamu saja: ' + rp(pc.total) + '.' + (pc.othTotal > 0 ? ' Talangan orang lain ' + rp(pc.othTotal) + ' tidak ikut dihitung. Kalau kamu bayar dulu semuanya, jadi ' + rp(pc.perAll) + ' per gajian.' : '') + '</div></div>';
+    h += '<div class="hero" style="margin:0"><div style="font-size:13px;color:#CFCBF7">Siapkan dulu sebelum ' + esc(shortD(pc.first.due)) + '</div><div class="heroamt" style="font-size:34px">' + rp(pc.first.amt) + '</div><div style="font-size:12px;line-height:1.5;color:#E6E3FF">Gajian yang masuk duluan dipakai untuk tenggat terdekat.' + (pc.tiers.length > 1 ? ' Lalu tambah ' + rp(pc.total - pc.first.amt) + ' sebelum ' + esc(shortD(pc.last)) + ', jadi total ' + rp(pc.total) + '.' : '') + ' Ini bagian punyamu saja.' + (pc.othTotal > 0 ? ' Talangan orang lain tidak ikut dihitung. Kalau kamu bayar dulu semuanya, sebelum ' + esc(shortD(pc.first.due)) + ' jadi ' + rp(pc.first.amt + pc.othFirst) + ' dan total ' + rp(pc.total + pc.othTotal) + '.' : '') + '</div></div>';
+    if (pc.tiers.length > 1) h += '<div class="card col g10"><div class="sectt">Tenggat punyamu</div>' + pc.tiers.map(x => '<div class="row" style="justify-content:space-between;gap:8px;font-size:14px"><span>' + (x.late ? 'Terlewat · ' : '') + esc(shortD(x.due)) + '</span><span><b>' + rp(x.amt) + '</b> <span class="sub" style="font-size:12px">· total ' + rp(x.cum) + '</span></span></div>').join('') + '</div>';
   } else h += '<div class="card sub" style="text-align:center;line-height:1.5">Tidak ada tagihanmu yang tersisa untuk disiapkan.</div>';
   if (!avg) h += '<div class="card col g10"><div style="font-size:13px;line-height:1.45">Catat gajianmu dulu supaya kelihatan apakah setiap minggu aman atau ketat.</div><button class="btn ink-lime" data-act="sheet" data-s="inc" style="align-self:flex-start">Catat gajian</button></div>';
   wk.forEach((w, i) => {
@@ -727,7 +730,7 @@ function vSiapkan() {
     h += '<div class="card col g10"><div class="row" style="justify-content:space-between"><div class="col g4"><span class="sub">' + (i === 0 ? 'Minggu ini · ' : '') + esc(rangeLabel(w.from, w.to)) + '</span><span class="disp" style="font-size:22px">' + rp(mSum) + '</span></div>' + (stt ? '<span class="cd ' + tagc + '">' + stt + '</span>' : '') + '</div>' +
       (lines ? '<div class="col g6" style="border-top:1.5px solid var(--pill);padding-top:10px">' + lines + '</div>' : '<div class="sub">Tidak ada yang jatuh tempo.</div>') + bar + (oSum > 0 && mSum > 0 ? '<div class="sub" style="font-size:11px">Talangan orang lain ' + rp(oSum) + '</div>' : '') + '</div>';
   });
-  h += '<div class="sub" style="text-align:center;font-size:11px;line-height:1.5">Anggapannya gajian tiap minggu' + (avg ? ', rata-rata ' + rp(avg) : '') + '. Bulan depan hanya menghitung cicilan tetap dan tagihan yang sudah dicatat.</div>';
+  h += '<div class="sub" style="text-align:center;font-size:11px;line-height:1.5">Kartu mingguan di bawah hanya gambaran kasar' + (avg ? ' (anggapan gajian rata-rata ' + rp(avg) + ')' : '') + ', karena gajianmu tidak selalu rutin. Hitungan utama di atas berdasarkan tenggat. Bulan depan hanya menghitung cicilan tetap dan tagihan yang sudah dicatat.</div>';
   return h + '</div>';
 }
 function vDuitMain() {
@@ -833,7 +836,7 @@ function allocGroups() {
   return order.map(k => g[k]).slice(0, 6);
 }
 function allocSuggest(d) {
-  const pc = prepCalc(); let rest = Math.min(d.gaji, pc ? pc.per : 0); const out = {};
+  const pc = prepCalc(); let rest = Math.min(d.gaji, pc ? pc.total : 0); const out = {};
   d.groups.forEach(g => { const n = Math.min(rest, g.left); if (n > 0) { out[g.key] = fmtNum(n); rest -= n; } });
   return out;
 }
