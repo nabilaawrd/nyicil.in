@@ -796,6 +796,7 @@ function vKelola() {
   h += '<div class="card sect"><div class="sectt">Pengingat</div><div class="chips">' + s.reminders.slice().sort((a, b) => b.days - a.days).map(r => '<button class="chip sel" data-act="sheet" data-s="rem" data-id="' + esc(r.id) + '">' + esc(remLabel(r.days)) + '</button>').join('') + '<button class="chip add" data-act="sheet" data-s="rem">+ Tambah</button></div>' +
     '<div class="sub" style="font-size:12px;line-height:1.45">Pengingat ikut masuk saat kamu mengekspor ke Kalender. Mau bunyi di Pengingat iPhone? Minta Claude lewat chat.</div>' +
     (dl ? '<button class="btn alt" data-act="ics" style="align-self:flex-start">Ekspor ke Kalender (.ics)</button>' : '') + '</div>';
+  h += pushCard();
   h += '<div class="card sect"><div class="sectt">Data</div><div class="sub" style="font-size:13px;line-height:1.45">' + (Store.mode === 'sb' ? 'Data tersimpan di akun ' + esc(SB.s && SB.s.email || '') + ' dan tersinkron di semua perangkat yang masuk.' : Store.mode === 'cloud' ? 'Data tersimpan di akun Claude-mu dan hanya bisa kamu lihat.' : 'Data tersimpan di browser ini saja.') + '</div><div class="row g8" style="flex-wrap:wrap">' + (dl ? '<button class="btn alt" data-act="backup">Unduh cadangan (.json)</button>' : '') + '<button class="btn alt" data-act="sheet" data-s="import">Impor data</button>' + (Store.mode === 'sb' ? '<button class="btn danger" data-act="logout">Keluar</button>' : '') + '</div></div>';
   return h + '</div>';
 }
@@ -913,6 +914,33 @@ async function fileToDataURL(file, size, type) {
 const slug = (n, list) => { let b = String(n).toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 14) || 'x', id = b, i = 2; while (list.some(x => x.id === id)) id = b + (i++); return id; };
 
 /* ===== actions ===== */
+/* ===== notifikasi (web push, hanya mode Supabase) ===== */
+const VAPID_PUB = 'BIXkQWbodnprzuoYXvShQzpfXj7-OriTKgo4itZ8OtxmhOFGmNN9lokyHhKCsUBtLCqetjwH4wP8GSUEXeYCwwM';
+const PUSH = { state: 'cek' };
+const pushStandalone = () => { try { return navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches; } catch (e) { return false; } };
+const pushOK = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const b64uToU8 = s => { const p = '='.repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushInit() {
+  if (!pushOK()) { PUSH.state = pushStandalone() ? 'nosupport' : 'install'; return; }
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js');
+    const sub = await reg.pushManager.getSubscription();
+    PUSH.state = sub && Notification.permission === 'granted' ? 'on' : Notification.permission === 'denied' ? 'denied' : 'off';
+  } catch (e) { PUSH.state = 'nosupport'; }
+  if (typeof render === 'function' && ui.route === 'kelola') render();
+}
+function pushCard() {
+  if (Store.mode !== 'sb') return '';
+  const st = PUSH.state; let msg = '', btn = '';
+  if (st === 'install') msg = 'Notifikasi di iPhone hanya jalan kalau Nyicil.in sudah ada di Layar Utama. Di Safari: Bagikan, lalu Tambah ke Layar Utama. Buka app dari ikonnya, lalu aktifkan di sini.';
+  else if (st === 'nosupport') msg = 'Perangkat atau browser ini belum mendukung notifikasi.';
+  else if (st === 'denied') msg = 'Izin notifikasi ditolak. Buka Pengaturan iPhone, Notifikasi, Nyicil.in, lalu izinkan.';
+  else if (st === 'on') { msg = 'Aktif. Tiap pagi sekitar jam 08.00 kamu dapat notifikasi untuk tagihan yang jatuh tempo sesuai pengingat di atas, dan yang baru terlewat.'; btn = '<button class="btn alt" data-act="pushtest">Tes notifikasi</button><button class="btn danger" data-act="pushoff">Matikan</button>'; }
+  else if (st === 'off') { msg = 'Dapat pengingat tagihan langsung dari app, tanpa kalender.'; btn = '<button class="btn ink-lime" data-act="pushon">Aktifkan notifikasi</button>'; }
+  else msg = 'Memeriksa status...';
+  return '<div class="card sect"><div class="sectt">Notifikasi</div><div class="sub" style="font-size:13px;line-height:1.45">' + msg + '</div>' + (btn ? '<div class="row g8" style="flex-wrap:wrap">' + btn + '</div>' : '') + '</div>';
+}
+
 const A = {
   go: t => go(t.dataset.r),
   new: () => { ui.editing = null; ui.draft = newDraft(); ui.shot = { state: 'idle' }; go('tambah'); },
@@ -968,6 +996,29 @@ const A = {
     const l = ui.login || (ui.login = {}); if (!l.np || l.np.length < 8) { l.err = 'Minimal 8 karakter.'; return render(); }
     try { await sbAuth('user', { password: l.np }, 'PUT', SB.rec); SB.rec = null; ui.login = { ok: 'Kata sandi sudah diganti. Silakan masuk.' }; Store.mode = 'login'; render(); }
     catch (e) { l.err = 'Link sudah kedaluwarsa. Minta link baru lewat Lupa kata sandi.'; render(); }
+  },
+  pushon: async () => {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { PUSH.state = perm === 'denied' ? 'denied' : 'off'; toast('Izin notifikasi belum diberikan.'); render(); return; }
+      const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToU8(VAPID_PUB) });
+      const j = sub.toJSON();
+      await sbRest('push_subs?on_conflict=user_id,endpoint', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: [{ user_id: SB.s.uid, endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }] });
+      PUSH.state = 'on'; toast('Notifikasi aktif.'); render();
+    } catch (e) { toast('Gagal mengaktifkan notifikasi. Coba lagi.'); }
+  },
+  pushoff: async () => {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription();
+      if (sub) { const ep = sub.endpoint; await sub.unsubscribe(); await sbRest('push_subs?endpoint=eq.' + encodeURIComponent(ep), { method: 'DELETE' }); }
+      PUSH.state = 'off'; toast('Notifikasi dimatikan.'); render();
+    } catch (e) { toast('Gagal mematikan notifikasi.'); }
+  },
+  pushtest: async () => {
+    try { const reg = await navigator.serviceWorker.ready; await reg.showNotification('Tes Nyicil.in', { body: 'Kalau ini muncul, notifikasi di HP-mu sudah siap.', icon: 'icon-192.png', tag: 'nyicil-tes' }); }
+    catch (e) { toast('Tes gagal. Cek izin notifikasi.'); }
   },
   logout: async () => {
     try { const tk = await sbToken(); await sbAuth('logout', null, 'POST', tk); } catch (e) {}
@@ -1263,6 +1314,7 @@ ui.route = routeFromHash();
 if (ui.route === 'tambah') ui.draft = null;
 render();
 initStore();
+if (window.NYICIL_CONFIG) pushInit();
 initCaps();
 </script>
 </body>
