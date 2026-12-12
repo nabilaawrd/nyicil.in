@@ -145,6 +145,7 @@ const AV = {"bob": "\u003csvg width=\"100%\" height=\"100%\" viewBox=\"0 0 48 48
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rp = n => { n = Math.round(Number(n) || 0); return (n < 0 ? '-' : '') + 'Rp' + String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
 const digits = s => parseInt(String(s || '').replace(/\D/g, '') || '0', 10);
+const qSum = s => String(s || '').split('+').reduce((a, x) => a + digits(x), 0);
 const fmtNum = n => n ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '';
 const pad = n => String(n).padStart(2, '0');
 const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -686,7 +687,7 @@ function qLump(q, due) {
   return S.bills.find(b => b.lump && b.appId === q.appId && b.personId === q.personId && remaining(b) > 0 && (rule.oneoff || b.due === due)) || null;
 }
 function qPlan(q) {
-  const amt = digits(q.amount), due = qDue(q), app = appOf(q.appId), who = isMe(q.personId) ? '' : ' (' + esc(personOf(q.personId).name) + ')';
+  const amt = qSum(q.amount), due = qDue(q), app = appOf(q.appId), who = isMe(q.personId) ? '' : ' (' + esc(personOf(q.personId).name) + ')';
   const p = { amt, due, kind: q.kind, merge: null, rate: null, per: 0, base: 0, text: '' };
   if (!amt) { p.text = 'Isi nominalnya dulu.'; if (q.kind === 'sekali') p.merge = qLump(q, due); return p; }
   if (q.kind === 'cicil') {
@@ -697,6 +698,7 @@ function qPlan(q) {
     const dd = c ? ((APP_RULES[q.appId] || {}).oneoff && due < c.due ? due : c.due) : due;
     p.text = c ? 'Digabung ke ' + esc(qLabel(q)) + who + ' yang belum lunas: ' + rp(remaining(c)) + ' jadi <b>' + rp(remaining(c) + amt) + '</b>, jatuh tempo ' + esc(shortD(dd)) + '.' : 'Tagihan baru ' + esc(qLabel(q)) + who + ' ' + rp(amt) + ', jatuh tempo ' + esc(shortD(due)) + '.';
   } else p.text = 'Tagihan baru' + who + ' ' + rp(amt) + ', jatuh tempo ' + esc(shortD(due)) + '.';
+  if (String(q.amount || '').indexOf('+') > -1 && amt) p.text = 'Jumlah: <b>' + rp(amt) + '</b>. ' + p.text;
   return p;
 }
 const qToggle = quick => '<div class="seg" style="margin:2px 0 0;grid-template-columns:1fr 1fr"><button class="' + (quick ? 'on' : '') + '" data-act="qmode" data-id="quick">Cepat</button><button class="' + (!quick ? 'on' : '') + '" data-act="qmode" data-id="full">Lengkap</button></div>';
@@ -706,7 +708,7 @@ function vQuick() {
   const apps = s.apps.slice().sort((a, b) => (cnt[b.id] || 0) - (cnt[a.id] || 0));
   const kinds = [['sekali', qLabel(q)], ['cicil', 'Cicilan 3x'], ['biasa', 'Biasa']];
   let h = '<div class="pg" style="padding-top:calc(24px + env(safe-area-inset-top))"><div class="col g4"><span class="dateline">Jajan cepat</span><h1 class="t">Tambah</h1></div>' + qToggle(true);
-  h += '<div class="field"><label for="q-amt">' + (q.kind === 'cicil' && rateOf(q.appId, 3) == null ? 'Nominal per bulan' : 'Nominal') + '</label><input id="q-amt" class="inp" inputmode="numeric" placeholder="Rp0" autocomplete="off" data-bind="qamt" value="' + esc(q.amount) + '" style="font-size:28px;font-weight:500;height:60px"></div>';
+  h += '<div class="field"><label for="q-amt">' + (q.kind === 'cicil' && rateOf(q.appId, 3) == null ? 'Nominal per bulan' : 'Nominal') + '</label><div class="row g8"><input id="q-amt" class="inp" inputmode="numeric" placeholder="Rp0" autocomplete="off" data-bind="qamt" value="' + esc(q.amount) + '" style="font-size:28px;font-weight:500;height:60px;flex:1;min-width:0"><button type="button" class="btn alt" data-act="qplus" aria-label="Tambah nominal lagi" style="height:60px;width:60px;font-size:28px;padding:0">+</button></div><div class="sub" style="font-size:12px">Ada beberapa? Tekan + di antara angkanya, nanti dijumlah.</div></div>';
   h += '<div class="field"><span class="lbl">Jenis</span><div class="seg" style="grid-template-columns:repeat(3,1fr)">' + kinds.map(k => '<button class="' + (q.kind === k[0] ? 'on' : '') + '" data-act="qkind" data-id="' + k[0] + '">' + esc(k[1]) + '</button>').join('') + '</div></div>';
   h += '<div class="field"><span class="lbl">Aplikasi</span><div class="chips">' + apps.map(a => '<button class="chip ' + (q.appId === a.id ? 'sel' : '') + '" data-act="qapp" data-id="' + esc(a.id) + '"><span class="dot" style="background:' + (COLORS.includes(a.color) ? a.color : '#5A5680') + '"></span>' + esc(a.name) + '</button>').join('') + '</div></div>';
   h += '<div class="field"><span class="lbl">Punya siapa</span><div class="chips">' + s.people.map(x => '<button class="chip av ' + (q.personId === x.id ? 'sel' : '') + '" data-act="qperson" data-id="' + esc(x.id) + '">' + avatar(x, 32) + esc(x.name) + '</button>').join('') + '</div></div>';
@@ -1169,6 +1171,7 @@ const A = {
   qperson: t => { ui.q.personId = t.dataset.id; render(); },
   qnotet: () => { ui.q.noteOpen = !ui.q.noteOpen; render(); },
   qdatet: () => { ui.q.dateOpen = !ui.q.dateOpen; if (!ui.q.dateOpen) ui.q.dueAuto = true; render(); },
+  qplus: () => { const q = ui.q, t = $('#q-amt'); if (!q || !digits(q.amount)) return; q.amount = String(q.amount).replace(/[\s+]+$/, '') + ' + '; if (t) { t.value = q.amount; try { t.focus(); } catch (e) {} } const e = $('#qprev'); if (e) e.innerHTML = qPlan(q).text; },
   qsave: () => A.qsaveX(false),
   qmore: () => A.qsaveX(true),
   qsaveX: more => {
@@ -1305,7 +1308,7 @@ document.addEventListener('input', e => {
   else if (b === 'due') { ui.draft.due = t.value; ui.draft.dueAuto = false; }
   else if (b === 'alloc') { ui.sheet.alloc[t.dataset.k] = fmtMoney(); const e = $('#allocsum'); if (e) e.innerHTML = allocSumHTML(ui.sheet); }
   else if (b === 'note') ui.draft.note = t.value;
-  else if (b === 'qamt') { ui.q.amount = fmtMoney(); const e = $('#qprev'); if (e) e.innerHTML = qPlan(ui.q).text; }
+  else if (b === 'qamt') { const v = t.value.split('+').map(x => digits(x) ? fmtNum(digits(x)) : '').join(' + ').replace(/^( \+ )+/, ''); t.value = ui.q.amount = v; const e = $('#qprev'); if (e) e.innerHTML = qPlan(ui.q).text; }
   else if (b === 'qnote') ui.q.note = t.value;
   else if (b === 'qdue') { ui.q.due = t.value; ui.q.dueAuto = false; const e = $('#qprev'); if (e) e.innerHTML = qPlan(ui.q).text; }
   else if (b === 'shmsg') ui.sheet.text = t.value;
