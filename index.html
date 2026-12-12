@@ -314,6 +314,7 @@ function derive() {
     ['apps', 'people', 'types', 'reminders'].forEach(k => { if (Array.isArray(st[k])) s[k] = clone(st[k]); });
     if (typeof st.limit === 'number') s.limit = st.limit;
   }
+  s.rates = Object.assign({}, DEFAULT_RATES, st && st.rates && typeof st.rates === 'object' ? st.rates : {});
   S = { settings: s, bills: [], hist: [], inc: [], spd: [] };
   Store.docs.forEach((d, id) => {
     if (!d || typeof d !== 'object') return;
@@ -330,7 +331,7 @@ const typeOf = id => S.settings.types.find(t => t.id === id) || { id, name: 'Tag
 const meP = () => S.settings.people.find(p => p.me) || S.settings.people[0];
 const isMe = id => { const p = S.settings.people.find(x => x.id === id); return !p || !!p.me; };
 const remaining = b => Math.max(0, b.amount - (b.paid || 0));
-function saveSettings() { if (!guard()) return false; const s = S.settings; put('settings', { kind: 'settings', apps: s.apps, people: s.people, types: s.types, reminders: s.reminders, limit: s.limit }); derive(); return true; }
+function saveSettings() { if (!guard()) return false; const s = S.settings; put('settings', { kind: 'settings', apps: s.apps, people: s.people, types: s.types, reminders: s.reminders, limit: s.limit, rates: s.rates }); derive(); return true; }
 
 /* ===== avatars ===== */
 function initials(name) {
@@ -358,7 +359,7 @@ function personTag(p, extra) { return '<span class="tag hasav ' + (p.me ? 'me' :
 const ui = { route: 'tagihan', filter: 'all', month: null, bmonth: null, duitTab: 'gajian', open: {}, recapP: null, recapM: null, editing: null, draft: null, sheet: null, shot: { state: 'idle' } };
 const ROUTES = ['tagihan', 'piutang', 'rekap', 'sisa', 'tambah', 'duit', 'riwayat', 'tren', 'kelola'];
 function routeFromHash() { const h = (location.hash || '').replace('#', ''); return ROUTES.includes(h) ? h : 'tagihan'; }
-function go(r) { if (r === 'tambah' && ui.route !== 'tambah' && !ui.editing) ui.draft = newDraft(); if (r !== 'tambah') { ui.editing = null; } try { location.hash = r === 'tagihan' ? '' : r; } catch (e) {} ui.route = r; render(); window.scrollTo(0, 0); }
+function go(r) { if (r === 'tambah' && ui.route !== 'tambah' && !ui.editing) { ui.draft = newDraft(); ui.q = newQuick(); ui.quick = true; } if (r !== 'tambah') { ui.editing = null; } try { location.hash = r === 'tagihan' ? '' : r; } catch (e) {} ui.route = r; render(); window.scrollTo(0, 0); }
 window.addEventListener('hashchange', () => { const r = routeFromHash(); if (r !== ui.route) { if (r === 'tambah' && !ui.draft) ui.draft = newDraft(); if (r !== 'tambah') ui.editing = null; ui.route = r; render(); window.scrollTo(0, 0); } });
 
 let toastT = null;
@@ -660,9 +661,68 @@ function vRekap() {
   return h + '</div>';
 }
 
+/* ===== jajan cepat ===== */
+const DEFAULT_RATES = { 'spaylater|3': 0.08843 };
+const APP_RULES = { spaylater: { cut: 20, dueDay: 1, label: 'Bayar Nanti' }, pinjamstore: { oneoff: true, days: 7, label: 'Pinjam' } };
+const rateOf = (appId, n) => { const v = (S.settings.rates || {})[appId + '|' + n]; return typeof v === 'number' ? v : null; };
+function newQuick() {
+  const cnt = {}; S.bills.forEach(b => { cnt[b.appId] = (cnt[b.appId] || 0) + 1; });
+  let last = ''; try { last = localStorage.getItem('nyicil-lastapp') || ''; } catch (e) {}
+  const apps = S.settings.apps, top = apps.slice().sort((a, b) => (cnt[b.id] || 0) - (cnt[a.id] || 0))[0];
+  const appId = apps.find(a => a.id === last) ? last : (top ? top.id : '');
+  return { amount: '', kind: 'sekali', appId, personId: meP().id, note: '', due: '', dueAuto: true, noteOpen: false, dateOpen: false, err: '', focus: true };
+}
+function qDue(q) {
+  if (!q.dueAuto && /^\d{4}-\d{2}-\d{2}$/.test(q.due)) return q.due;
+  const t = todayISO(), rule = APP_RULES[q.appId], d = parseD(t);
+  if (rule && rule.days) return isoOf(new Date(d.getTime() + rule.days * 864e5));
+  if (rule && rule.cut) return isoOf(new Date(d.getFullYear(), d.getMonth() + (d.getDate() <= rule.cut ? 0 : 1) + 1, rule.dueDay, 12));
+  const sd = suggestDue(q.appId); if (sd && sd >= t) return sd;
+  return isoOf(new Date(d.getFullYear(), d.getMonth() + 1, 1, 12));
+}
+const qLabel = q => (APP_RULES[q.appId] && APP_RULES[q.appId].label) || 'Sekali bayar';
+function qLump(q, due) {
+  const rule = APP_RULES[q.appId] || {};
+  return S.bills.find(b => b.lump && b.appId === q.appId && b.personId === q.personId && remaining(b) > 0 && (rule.oneoff || b.due === due)) || null;
+}
+function qPlan(q) {
+  const amt = digits(q.amount), due = qDue(q), app = appOf(q.appId), who = isMe(q.personId) ? '' : ' (' + esc(personOf(q.personId).name) + ')';
+  const p = { amt, due, kind: q.kind, merge: null, rate: null, per: 0, base: 0, text: '' };
+  if (!amt) { p.text = 'Isi nominalnya dulu.'; if (q.kind === 'sekali') p.merge = qLump(q, due); return p; }
+  if (q.kind === 'cicil') {
+    const r = rateOf(q.appId, 3); p.rate = r; p.per = r != null ? Math.ceil(amt * (1 + r) / 3) : amt; p.base = r != null ? amt : 0;
+    p.text = r != null ? 'Cicilan 3 bulan' + who + ': kira-kira <b>' + rp(p.per) + '</b> per bulan, mulai ' + esc(shortD(due)) + '. Total sekitar ' + rp(p.per * 3) + '. Ditandai kira-kira sampai kamu koreksi.' : 'Cicilan 3 bulan' + who + ': <b>' + rp(amt) + '</b> per bulan, mulai ' + esc(shortD(due)) + '. Isi angka yang tertulis di ' + esc(app.name) + '.';
+  } else if (q.kind === 'sekali') {
+    const c = qLump(q, due); p.merge = c;
+    const dd = c ? ((APP_RULES[q.appId] || {}).oneoff && due < c.due ? due : c.due) : due;
+    p.text = c ? 'Digabung ke ' + esc(qLabel(q)) + who + ' yang belum lunas: ' + rp(remaining(c)) + ' jadi <b>' + rp(remaining(c) + amt) + '</b>, jatuh tempo ' + esc(shortD(dd)) + '.' : 'Tagihan baru ' + esc(qLabel(q)) + who + ' ' + rp(amt) + ', jatuh tempo ' + esc(shortD(due)) + '.';
+  } else p.text = 'Tagihan baru' + who + ' ' + rp(amt) + ', jatuh tempo ' + esc(shortD(due)) + '.';
+  return p;
+}
+const qToggle = quick => '<div class="seg" style="margin:2px 0 0;grid-template-columns:1fr 1fr"><button class="' + (quick ? 'on' : '') + '" data-act="qmode" data-id="quick">Cepat</button><button class="' + (!quick ? 'on' : '') + '" data-act="qmode" data-id="full">Lengkap</button></div>';
+function vQuick() {
+  const q = ui.q, s = S.settings, p = qPlan(q), cnt = {};
+  S.bills.forEach(b => { cnt[b.appId] = (cnt[b.appId] || 0) + 1; });
+  const apps = s.apps.slice().sort((a, b) => (cnt[b.id] || 0) - (cnt[a.id] || 0));
+  const kinds = [['sekali', qLabel(q)], ['cicil', 'Cicilan 3x'], ['biasa', 'Biasa']];
+  let h = '<div class="pg" style="padding-top:calc(24px + env(safe-area-inset-top))"><div class="col g4"><span class="dateline">Jajan cepat</span><h1 class="t">Tambah</h1></div>' + qToggle(true);
+  h += '<div class="field"><label for="q-amt">' + (q.kind === 'cicil' && rateOf(q.appId, 3) == null ? 'Nominal per bulan' : 'Nominal') + '</label><input id="q-amt" class="inp" inputmode="numeric" placeholder="Rp0" autocomplete="off" data-bind="qamt" value="' + esc(q.amount) + '" style="font-size:28px;font-weight:500;height:60px"></div>';
+  h += '<div class="field"><span class="lbl">Jenis</span><div class="seg" style="grid-template-columns:repeat(3,1fr)">' + kinds.map(k => '<button class="' + (q.kind === k[0] ? 'on' : '') + '" data-act="qkind" data-id="' + k[0] + '">' + esc(k[1]) + '</button>').join('') + '</div></div>';
+  h += '<div class="field"><span class="lbl">Aplikasi</span><div class="chips">' + apps.map(a => '<button class="chip ' + (q.appId === a.id ? 'sel' : '') + '" data-act="qapp" data-id="' + esc(a.id) + '"><span class="dot" style="background:' + (COLORS.includes(a.color) ? a.color : '#5A5680') + '"></span>' + esc(a.name) + '</button>').join('') + '</div></div>';
+  h += '<div class="field"><span class="lbl">Punya siapa</span><div class="chips">' + s.people.map(x => '<button class="chip av ' + (q.personId === x.id ? 'sel' : '') + '" data-act="qperson" data-id="' + esc(x.id) + '">' + avatar(x, 32) + esc(x.name) + '</button>').join('') + '</div></div>';
+  h += '<div id="qprev" class="card sub" style="line-height:1.5;color:var(--ink)">' + p.text + '</div>';
+  h += '<div class="chips"><button class="chip add" data-act="qnotet">' + (q.noteOpen ? 'Tutup catatan' : '+ Catatan') + '</button><button class="chip add" data-act="qdatet">' + (q.dateOpen ? 'Tutup tanggal' : 'Ubah tanggal') + '</button></div>';
+  if (q.noteOpen) h += '<div class="field"><label for="q-note">Catatan (opsional)</label><input id="q-note" class="inp" maxlength="40" autocomplete="off" data-bind="qnote" value="' + esc(q.note) + '" placeholder="Contoh: Martabak"></div>';
+  if (q.dateOpen) h += '<div class="field"><label for="q-due">Jatuh tempo</label><input id="q-due" class="inp" type="date" data-bind="qdue" value="' + esc(qDue(q)) + '"></div>';
+  h += '<div id="qerr" class="err" role="alert">' + esc(q.err) + '</div>';
+  h += '<button class="btn full ink-lime" data-act="qsave">Simpan</button><button class="btn alt full" data-act="qmore" style="height:48px">Simpan dan tambah lagi</button>';
+  return h + '</div>';
+}
+
 function vForm() {
   const d = ui.draft, s = S.settings, t = typeOf(d.typeId), edit = !!ui.editing;
   let h = '<div class="pg" style="padding-top:calc(24px + env(safe-area-inset-top))"><div class="col g4"><span class="dateline">' + (edit ? 'Ubah catatan' : 'Catat tagihan baru') + '</span><h1 class="t">' + (edit ? 'Ubah tagihan' : 'Tambah') + '</h1></div>';
+  if (!edit) h += qToggle(false);
   if (!edit && ui.shotAvail) {
     const st = ui.shot;
     h += '<label class="btn lime full" style="cursor:pointer;position:relative;height:56px;font-size:16px">' + (st.state === 'busy' ? '<span class="spin"></span>Membaca screenshot…' : 'Tambah dari screenshot') + '<input class="vh" type="file" accept="image/*" data-act="shotfile" ' + (st.state === 'busy' ? 'disabled' : '') + '></label>' +
@@ -1103,6 +1163,40 @@ const A = {
     if (k === 'inst') d.inst = Math.max(1, Math.min(v, d.instTotal)); else { d.instTotal = Math.max(d.inst, Math.min(v, 60)); }
     render();
   },
+  qmode: t => { ui.quick = t.dataset.id === 'quick'; if (ui.quick && !ui.q) ui.q = newQuick(); render(); window.scrollTo(0, 0); },
+  qkind: t => { ui.q.kind = t.dataset.id; render(); },
+  qapp: t => { ui.q.appId = t.dataset.id; render(); },
+  qperson: t => { ui.q.personId = t.dataset.id; render(); },
+  qnotet: () => { ui.q.noteOpen = !ui.q.noteOpen; render(); },
+  qdatet: () => { ui.q.dateOpen = !ui.q.dateOpen; if (!ui.q.dateOpen) ui.q.dueAuto = true; render(); },
+  qsave: () => A.qsaveX(false),
+  qmore: () => A.qsaveX(true),
+  qsaveX: more => {
+    const q = ui.q, p = qPlan(q);
+    q.err = !q.appId ? 'Pilih aplikasinya dulu.' : p.amt <= 0 ? 'Isi nominalnya.' : '';
+    if (q.err) { const e = $('#qerr'); if (e) e.textContent = q.err; return; }
+    if (!guard()) return;
+    const ty = S.settings.types, inst = ty.find(x => x.inst), mon = ty.find(x => !x.inst) || ty[0], rule = APP_RULES[q.appId] || {}, note = (q.note || '').trim();
+    let undo;
+    if (p.kind === 'sekali' && p.merge) {
+      const c = p.merge, prev = Object.assign({}, Store.docs.get('bill-' + c.id)), nb = Object.assign({}, prev, { amount: prev.amount + p.amt });
+      if (rule.oneoff && p.due < prev.due) { nb.due = p.due; nb.dueDay = parseD(p.due).getDate(); }
+      put('bill-' + c.id, nb); undo = () => put('bill-' + c.id, prev);
+    } else {
+      const id = uid(), base = { kind: 'bill', id, appId: q.appId, personId: q.personId, due: p.due, dueDay: parseD(p.due).getDate(), paid: 0, reimbursed: false, created: Date.now() };
+      let b;
+      if (p.kind === 'cicil') b = Object.assign(base, { typeId: inst ? inst.id : mon.id, amount: p.per, inst: 1, instTotal: 3, estimated: p.rate != null, note }, p.base ? { base: p.base } : {});
+      else if (p.kind === 'sekali') b = Object.assign(base, rule.oneoff && inst ? { typeId: inst.id, inst: 1, instTotal: 1 } : { typeId: mon.id, inst: 0, instTotal: 0 }, { amount: p.amt, estimated: false, lump: true, note: note || qLabel(q) });
+      else b = Object.assign(base, { typeId: mon.id, amount: p.amt, inst: 0, instTotal: 0, estimated: false, note });
+      put('bill-' + id, b); undo = () => del('bill-' + id);
+    }
+    try { localStorage.setItem('nyicil-lastapp', q.appId); } catch (e) {}
+    derive();
+    const msg = 'Tersimpan ' + rp(p.kind === 'cicil' ? p.per : p.amt) + (p.kind === 'cicil' ? ' per bulan.' : '.');
+    const un = () => { undo(); derive(); render(); };
+    if (more) { ui.q = Object.assign(newQuick(), { appId: q.appId, personId: q.personId, kind: q.kind }); render(); window.scrollTo(0, 0); toast(msg + ' Isi berikutnya.', 'Urungkan', un); return; }
+    ui.q = null; ui.draft = null; go('tagihan'); toast(msg, 'Urungkan', un);
+  },
   savebill: () => A.savebillX(false),
   savemore: () => A.savebillX(true),
   savebillX: more => {
@@ -1111,7 +1205,8 @@ const A = {
     if (d.err) { const e = $('#ferr'); if (e) e.textContent = d.err; return; }
     if (!guard()) return;
     const old = ui.editing ? S.bills.find(x => x.id === ui.editing) : null, id = old ? old.id : uid();
-    put('bill-' + id, { kind: 'bill', id, appId: d.appId, typeId: d.typeId, personId: d.personId, amount, due: d.due, dueDay: parseD(d.due).getDate(), inst: t.inst ? d.inst : 0, instTotal: t.inst ? d.instTotal : 0, paid: old ? Math.min(old.paid || 0, amount) : 0, estimated: false, reimbursed: old ? !!old.reimbursed : false, note: (d.note || '').trim(), created: old ? old.created : Date.now() });
+    put('bill-' + id, Object.assign({ kind: 'bill', id, appId: d.appId, typeId: d.typeId, personId: d.personId, amount, due: d.due, dueDay: parseD(d.due).getDate(), inst: t.inst ? d.inst : 0, instTotal: t.inst ? d.instTotal : 0, paid: old ? Math.min(old.paid || 0, amount) : 0, estimated: false, reimbursed: old ? !!old.reimbursed : false, note: (d.note || '').trim(), created: old ? old.created : Date.now() }, old && old.base ? { base: old.base } : {}, old && old.lump ? { lump: true } : {}));
+    if (old && old.base && old.instTotal > 0 && amount !== old.amount) { const r = Math.round((amount * old.instTotal / old.base - 1) * 10000) / 10000; if (r > 0 && r < 1) { S.settings.rates = Object.assign({}, S.settings.rates, { [old.appId + '|' + old.instTotal]: r }); saveSettings(); } }
     derive(); ui.editing = null;
     if (more) { ui.draft = Object.assign(newDraft(), { appId: d.appId, typeId: d.typeId, due: d.due, dueAuto: d.dueAuto, personId: d.personId, inst: 1, instTotal: d.instTotal }); render(); window.scrollTo(0, 0); toast('Tersimpan. Isi tagihan berikutnya.'); return; }
     ui.draft = null; go('tagihan'); toast(old ? 'Perubahan tersimpan.' : 'Tagihan tersimpan.');
@@ -1210,6 +1305,9 @@ document.addEventListener('input', e => {
   else if (b === 'due') { ui.draft.due = t.value; ui.draft.dueAuto = false; }
   else if (b === 'alloc') { ui.sheet.alloc[t.dataset.k] = fmtMoney(); const e = $('#allocsum'); if (e) e.innerHTML = allocSumHTML(ui.sheet); }
   else if (b === 'note') ui.draft.note = t.value;
+  else if (b === 'qamt') { ui.q.amount = fmtMoney(); const e = $('#qprev'); if (e) e.innerHTML = qPlan(ui.q).text; }
+  else if (b === 'qnote') ui.q.note = t.value;
+  else if (b === 'qdue') { ui.q.due = t.value; ui.q.dueAuto = false; const e = $('#qprev'); if (e) e.innerHTML = qPlan(ui.q).text; }
   else if (b === 'shmsg') ui.sheet.text = t.value;
   else if (b === 'cpokok') { ui.draft.cpokok = fmtMoney(); const e = $('#calcres'); if (e) e.innerHTML = calcText(ui.draft); }
   else if (b === 'crate') { ui.draft.crate = t.value; const e = $('#calcres'); if (e) e.innerHTML = calcText(ui.draft); }
@@ -1305,10 +1403,12 @@ function render() {
   if (!Store.ready && Store.mode !== 'local') v = '<div class="pg" style="padding-top:calc(60px + env(safe-area-inset-top));align-items:center;text-align:center"><span class="spin"></span><div class="sub">Memuat data…</div></div>';
   else {
     if (ui.route === 'tambah' && !ui.draft) ui.draft = newDraft();
-    v = { tagihan: vTagihan, piutang: vPiutang, rekap: vRekap, tambah: vForm, duit: vDuit, riwayat: vRiwayat, tren: vTren, kelola: vKelola, sisa: vSisa }[ui.route]();
+    if (ui.route === 'tambah' && !ui.q) { ui.q = newQuick(); if (ui.quick == null) ui.quick = true; }
+    v = { tagihan: vTagihan, piutang: vPiutang, rekap: vRekap, tambah: () => (!ui.editing && ui.quick !== false && ui.q) ? vQuick() : vForm(), duit: vDuit, riwayat: vRiwayat, tren: vTren, kelola: vKelola, sisa: vSisa }[ui.route]();
   }
   const a = document.activeElement, keep = a && a.id && ['f-amt', 'f-due'].includes(a.id) ? a.id : null;
   $('#view').innerHTML = v; $('#navin').innerHTML = navHTML();
+  if (ui.route === 'tambah' && ui.q && ui.q.focus) { ui.q.focus = false; const fe = $('#q-amt'); if (fe) { try { fe.focus(); } catch (e) {} } }
   if (ui.sheet) drawSheet();
   document.title = 'Nyicil.in';
 }
