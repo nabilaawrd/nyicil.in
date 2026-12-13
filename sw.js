@@ -5,7 +5,7 @@ self.addEventListener('push', e => {
   try { d = e.data.json(); } catch (x) { d = { title: 'Nyicil.in', body: e.data ? e.data.text() : '' }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Nyicil.in', {
     body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png',
-    data: { url: d.url || './' }, tag: 'nyicil-tagihan', renotify: true
+    data: { url: d.url || './' }, tag: d.tag || 'nyicil-tagihan', renotify: true
   }));
 });
 self.addEventListener('notificationclick', e => {

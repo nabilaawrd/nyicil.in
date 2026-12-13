@@ -156,7 +156,7 @@ h1.t2{font-family:'Bricolage Grotesque',sans-serif;font-size:27px;font-weight:80
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <script src="config.js?v=20261208b"></script>
-<script>window.NYICIL_BUILD="1797195965";</script></head>
+<script>window.NYICIL_BUILD="1797196624";</script></head>
 <body>
 <div id="app"><div id="banner"></div><main id="view"></main></div>
 <nav id="nav"><div id="navin"></div></nav>
@@ -339,6 +339,7 @@ function derive() {
     if (typeof st.limit === 'number') s.limit = st.limit;
   }
   s.rates = Object.assign({}, DEFAULT_RATES, st && st.rates && typeof st.rates === 'object' ? st.rates : {});
+  s.notif = Object.assign({ weekly: true, tagih: true, telat: true }, st && st.notif && typeof st.notif === 'object' ? st.notif : {});
   S = { settings: s, bills: [], hist: [], inc: [], spd: [] };
   Store.docs.forEach((d, id) => {
     if (!d || typeof d !== 'object') return;
@@ -355,7 +356,7 @@ const typeOf = id => S.settings.types.find(t => t.id === id) || { id, name: 'Tag
 const meP = () => S.settings.people.find(p => p.me) || S.settings.people[0];
 const isMe = id => { const p = S.settings.people.find(x => x.id === id); return !p || !!p.me; };
 const remaining = b => Math.max(0, b.amount - (b.paid || 0));
-function saveSettings() { if (!guard()) return false; const s = S.settings; put('settings', { kind: 'settings', apps: s.apps, people: s.people, types: s.types, reminders: s.reminders, limit: s.limit, rates: s.rates }); derive(); return true; }
+function saveSettings() { if (!guard()) return false; const s = S.settings; put('settings', { kind: 'settings', apps: s.apps, people: s.people, types: s.types, reminders: s.reminders, limit: s.limit, rates: s.rates, notif: s.notif }); derive(); return true; }
 
 /* ===== avatars ===== */
 function initials(name) {
@@ -638,6 +639,7 @@ function vSisa() {
     '<div class="grid2" style="margin-top:4px"><div style="background:#2A2290;border-radius:16px;padding:10px 12px"><div style="font-size:11px;color:#CFCBF7">Bebas dari cicilan</div><div class="disp" style="font-size:16px;color:#C8F547">' + esc(monYear(last.end)) + '</div></div>' +
     (prev ? '<div style="background:#2A2290;border-radius:16px;padding:10px 12px"><div style="font-size:11px;color:#CFCBF7">Tanpa ' + esc(appOf(last.appId).name) + '</div><div class="disp" style="font-size:16px;color:#C8F547">' + esc(monYear(prev.end)) + '</div></div>' : '') + '</div>' +
     '<div style="font-size:12px;line-height:1.5;color:#E6E3FF">' + (all ? 'Sudah termasuk punya orang lain. ' : (oth > 0 ? 'Kalau ditambah punya orang lain: ' + rp(total + oth) + '. ' : '')) + 'Hanya cicilan tetap yang dihitung. Tagihan bulanan seperti Indihome tidak ikut.</div></div>';
+  if (!all) h += focusHTML(rows);
   rows.forEach(r => {
     const app = appOf(r.appId), pct = r.tot > 0 ? Math.round(r.done / r.tot * 100) : 0;
     h += '<div class="card col g10"><div class="row g12">' + tile(app, 44) + '<div class="col" style="flex:1;min-width:0;gap:2px"><span class="bname">' + esc(app.name) + '</span><span class="sub">' + r.n + ' tagihan · ' + pct + '% sudah dibayar</span></div><div class="col" style="align-items:flex-end;gap:2px"><span class="disp" style="font-size:17px">' + rp(r.left) + '</span><span class="sub" style="font-size:11px">selesai ' + esc(monYear(r.end)) + '</span></div></div><div style="height:10px;background:var(--pill);border-radius:6px;overflow:hidden"><div style="width:' + pct + '%;height:100%;background:#6F63E8;border-radius:6px"></div></div></div>';
@@ -648,23 +650,32 @@ function vPiutang() {
   const cl = claims(), total = cl.reduce((s, c) => s + c.amount, 0);
   const others = S.settings.people.filter(p => !p.me), nPeople = new Set(cl.map(c => c.personId)).size;
   let h = '<div class="pg" style="padding-top:calc(24px + env(safe-area-inset-top))"><div class="col g4"><span class="dateline">Uang yang kamu talangi</span><h1 class="t">Piutang</h1></div>';
-  h += '<div class="card big" style="background:#C8F547"><div style="font-size:13px;font-weight:500">Belum diganti</div><div class="disp" style="font-size:36px;line-height:1.1">' + rp(total) + '</div>' + (cl.length ? '<div style="font-size:12px;margin-top:4px">dari ' + nPeople + ' orang, ' + cl.length + ' tagihan</div>' : '') + '</div>';
   const oldP = new Set(cl.filter(c => c.age != null && c.age > OLD_DAYS).map(c => c.personId));
-  if (oldP.size) h += '<div class="ban" role="status" style="background:#FFD9D2;color:#8A1F10;margin:0;width:100%;cursor:default"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><span><b>' + oldP.size + ' orang sudah lebih dari 2 minggu belum mengganti.</b> Mungkin waktunya ditagih.</span></div>';
+  h += '<div class="card big" style="background:#C8F547"><div style="font-size:13px;font-weight:500">Belum diganti</div><div class="disp" style="font-size:36px;line-height:1.1">' + rp(total) + '</div>' + (cl.length ? '<div style="font-size:12px;margin-top:4px">' + nPeople + ' orang · ' + cl.length + ' tagihan' + (oldP.size || cl.some(c => c.late) ? ' · ' + new Set(cl.filter(c => c.late || (c.age != null && c.age > OLD_DAYS)).map(c => c.personId)).size + ' perlu ditagih' : '') + '</div>' : '') + '</div>';
+  /* telat ditandai per kartu */
   const withData = others.filter(p => cl.some(c => c.personId === p.id) || S.bills.some(b => b.personId === p.id) || S.hist.some(x => x.personId === p.id));
   if (!withData.length) h += '<div class="card sub" style="text-align:center;line-height:1.5">Belum ada tagihan atas nama orang lain. Pilih nama orangnya saat menambah tagihan, nanti utangnya tercatat di sini.</div>';
-  withData.forEach(p => {
+  const rowsP = withData.map(p => {
     const items = cl.filter(c => c.personId === p.id).sort((a, b) => a.date < b.date ? -1 : 1), sum = items.reduce((s, c) => s + c.amount, 0);
-    const oldest = items.reduce((m, c) => c.age != null && c.age > m ? c.age : m, -1), hot = oldest > OLD_DAYS;
-    h += '<div class="card col g12"' + (hot ? ' style="border:2px solid var(--red)"' : '') + '><button class="row g12 rowbtn" data-act="recap" data-id="' + esc(p.id) + '" style="min-height:48px" aria-label="Rekap ' + esc(p.name) + '">' + avatar(p, 48) + '<span class="col g4" style="flex:1;min-width:0"><span class="bname">' + esc(p.name) + '</span><span class="sub">' + (hot ? '<b style="color:#D9381E">Terlama sudah ' + oldest + ' hari belum diganti</b>' : items.length ? items.length + ' tagihan belum diganti' : 'Semua sudah diganti') + '</span></span>' +
-      (items.length ? '<span class="disp" style="font-size:18px">' + rp(sum) + '</span>' : '<span class="tag" style="background:#DDF5E3;color:#14633A">Lunas</span>') + CHEVR + '</button>';
-    items.forEach(c => {
-      const app = appOf(c.appId);
-      h += '<div class="row g10" style="border-top:1.5px solid var(--pill);padding-top:10px">' + tile(app, 36) + '<div class="col" style="flex:1;min-width:0;gap:2px"><span class="ell" style="font-weight:700">' + esc(app.name) + '</span><span class="sub">' + esc((c.note ? c.note + ' · ' : '') + c.label) + ' · ' + esc(shortD(c.date)) + (c.late ? ' · <b style="color:#D9381E">telat</b>' : '') + (c.age != null ? ' · ' + (c.age > OLD_DAYS ? '<b style="color:#D9381E">' + c.age + ' hari</b>' : c.age + ' hari') : '') + '</span></div><span class="amt" style="font-size:15px">' + rp(c.amount) + '</span><button class="tag chipbtn" style="background:var(--pill);color:var(--pillink)" data-act="reimb" data-src="' + c.src + '" data-id="' + esc(c.id) + '">Diganti</button></div>';
-    });
-    if (items.length) h += '<div class="grid2"><button class="btn lime" data-act="tagih" data-id="' + esc(p.id) + '">Kirim pesan tagih</button><button class="btn alt" data-act="reimball" data-id="' + esc(p.id) + '">Sudah diganti</button></div>';
+    const oldest = items.reduce((m, c) => c.age != null && c.age > m ? c.age : m, -1), lateIt = items.find(c => c.late), hot = oldest > OLD_DAYS || !!lateIt;
+    return { p, items, sum, oldest, lateIt, hot };
+  });
+  const active = rowsP.filter(r => r.items.length).sort((a, b) => (b.hot - a.hot) || (b.sum - a.sum)), done = rowsP.filter(r => !r.items.length);
+  active.forEach(r => {
+    const p = r.p, open = !!(ui.popen && ui.popen[p.id]), first = r.lateIt || r.items[0];
+    let st;
+    if (r.lateIt) st = '<span class="tag" style="background:#FFD9D2;color:#8A1F10">' + esc(appOf(r.lateIt.appId).name) + ' telat ' + diffDays(todayISO(), r.lateIt.date) + ' hari</span>';
+    else if (r.oldest > OLD_DAYS) st = '<span class="tag" style="background:#FFD9D2;color:#8A1F10">' + r.oldest + ' hari belum diganti</span>';
+    else st = '<span class="sub" style="font-size:13px">' + esc(appOf(first.appId).name) + ' · ' + esc(shortD(first.date)) + (r.items.length > 1 ? ' · +' + (r.items.length - 1) + ' lagi' : '') + '</span>';
+    h += '<div class="card col g10" style="padding:14px"><button class="row g12 rowbtn" data-act="ptog" data-id="' + esc(p.id) + '" aria-expanded="' + open + '" style="min-height:44px">' + avatar(p, 40) + '<span class="bname" style="flex:1;min-width:0;text-align:left">' + esc(p.name) + '</span><span class="disp" style="font-size:17px">' + rp(r.sum) + '</span><span style="display:inline-flex;transform:rotate(' + (open ? 180 : 0) + 'deg)">' + CHEV + '</span></button>' +
+      '<div class="row g8" style="justify-content:space-between;align-items:center"><span style="min-width:0">' + st + '</span><button class="lunasbtn" data-act="tagih" data-id="' + esc(p.id) + '" style="' + (r.hot ? 'background:#C8F547;border-color:#C8F547' : '') + '">Tagih</button></div>';
+    if (open) {
+      h += '<div class="isi">' + r.items.map(c => { const app = appOf(c.appId); return '<div class="ir"><span style="min-width:0"><b>' + esc(app.name) + (c.note ? ' · ' + esc(c.note) : '') + '</b><small>' + esc(c.label) + ' · ' + esc(shortD(c.date)) + (c.late ? ' · telat' : '') + (c.age != null ? ' · ' + c.age + ' hari lalu' : '') + '</small></span><span class="row g8"><span class="am">' + rp(c.amount) + '</span><button class="lunasbtn" style="height:32px;padding:0 10px;font-size:12px" data-act="reimb" data-src="' + c.src + '" data-id="' + esc(c.id) + '">Sudah</button></span></div>'; }).join('') + '</div>' +
+        '<div class="row g8" style="justify-content:space-between"><button class="lnk" data-act="recap" data-id="' + esc(p.id) + '" style="padding-left:0">Rekap per bulan</button><button class="lunasbtn" data-act="reimball" data-id="' + esc(p.id) + '">Sudah diganti semua</button></div>';
+    }
     h += '</div>';
   });
+  if (done.length) h += '<div class="card row g10" style="padding:12px 14px;flex-wrap:wrap"><span class="sub" style="font-size:13px">Sudah beres:</span>' + done.map(r => '<button class="chip av sel" data-act="recap" data-id="' + esc(r.p.id) + '" style="min-height:36px">' + avatar(r.p, 24) + esc(r.p.name) + '</button>').join('') + '</div>';
   return h + '</div>';
 }
 function vRekap() {
@@ -731,6 +742,52 @@ function qPlan(q) {
 }
 
 
+
+/* ===== cek sebelum beli ===== */
+function cekCalc(d) {
+  const per = digits(d.per), n = +d.n || 3, avg = avgInc(), monthInc = avg ? Math.round(avg * 4.33) : 0, cur = todayISO().slice(0, 7), start = shiftMonthKey(cur, 1);
+  const rows = [];
+  for (let k = 0; k < Math.min(n, 6); k++) {
+    const mk = shiftMonthKey(start, k), now = monthData(mk).mineSum, after = now + per;
+    const pct = monthInc ? Math.round(after / monthInc * 100) : null;
+    rows.push({ mk, now, after, st: prepStatus(pct), pct });
+  }
+  const sr = sisaRows(false), endNow = sr.length ? sr[sr.length - 1].end.slice(0, 7) : null, endNew = shiftMonthKey(start, n - 1);
+  return { per, n, rows, total: per * n, monthInc, endNow, endNew, later: !endNow || endNew > endNow };
+}
+function cekHTML(d) {
+  const c = cekCalc(d);
+  if (!c.per) return '<div class="sub" style="font-size:13px">Isi cicilan per bulan yang tertulis di layar checkout.</div>';
+  const col = { Aman: ['#DDF5E3', '#14633A'], Ketat: ['#FFE6D1', '#8A3200'], Kurang: ['#FFD9D2', '#8A1F10'] };
+  let h = '<div class="isi">' + c.rows.map(r => '<div class="ir"><span><b>' + esc(MONF[+r.mk.slice(5) - 1]) + '</b><small>' + rp(r.now) + ' jadi ' + rp(r.after) + '</small></span>' + (r.st ? '<span class="tag" style="background:' + col[r.st][0] + ';color:' + col[r.st][1] + '">' + r.st + '</span>' : '') + '</div>').join('') + (c.n > 6 ? '<div class="ir"><span class="sub" style="font-size:12px">dan ' + (c.n - 6) + ' bulan lagi</span></div>' : '') + '</div>';
+  const worst = c.rows.some(r => r.st === 'Kurang') ? 'Kurang' : c.rows.some(r => r.st === 'Ketat') ? 'Ketat' : c.rows.length && c.rows[0].st ? 'Aman' : null;
+  h += '<div style="font-size:14px;line-height:1.5">Total yang kamu bayar <b>' + rp(c.total) + '</b>.' + (c.later ? ' Bebas cicilan jadi <b>' + esc(monYear(c.endNew + '-01')) + '</b>' + (c.endNow ? ' (sekarang ' + esc(monYear(c.endNow + '-01')) + ').' : '.') : '') + '</div>';
+  if (worst === 'Kurang') h += '<div style="background:#FFD9D2;color:#8A1F10;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45">Ada bulan yang tagihannya lebih besar dari perkiraan gajianmu. Pertimbangkan cicilan lebih lama, barang lebih murah, atau tunda dulu.</div>';
+  else if (worst === 'Ketat') h += '<div style="background:#FFE6D1;color:#8A3200;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45">Masih bisa, tapi sisa uangmu jadi tipis.</div>';
+  else if (worst === 'Aman') h += '<div style="background:#DDF5E3;color:#14633A;border-radius:12px;padding:10px 12px;font-size:13px">Masih aman untuk gajianmu.</div>';
+  if (!c.monthInc) h += '<div class="sub" style="font-size:12px">Catat gajian dulu supaya status Aman, Ketat, atau Kurang bisa dihitung.</div>';
+  return h;
+}
+/* ===== target bebas utang ===== */
+function focusGet() { try { return JSON.parse(localStorage.getItem('nyicil-focus') || 'null'); } catch (e) { return null; } }
+function focusSet(o) { try { localStorage.setItem('nyicil-focus', JSON.stringify(o)); } catch (e) {} }
+function focusHTML(rows0) {
+  const lim = shiftMonthKey(todayISO().slice(0, 7), 1), rows = rows0.filter(r => r.end.slice(0, 7) > lim).length ? rows0.filter(r => r.end.slice(0, 7) > lim) : rows0;
+  const f = focusGet() || {}, appId = rows.some(r => r.appId === f.appId) ? f.appId : rows.slice().sort((a, b) => a.left - b.left)[0].appId, extra = f.extra != null ? f.extra : 100000;
+  const r = rows.find(x => x.appId === appId), monthly = S.bills.filter(b => b.appId === appId && isMe(b.personId) && b.instTotal > 0).reduce((s, b) => s + b.amount, 0);
+  const pace = monthly + Math.round(extra * 4.33), months = pace > 0 ? Math.ceil(r.left / pace) : 0, cur = todayISO().slice(0, 7), endNew = shiftMonthKey(cur, Math.max(0, months - 1) + 1), endOld = r.end.slice(0, 7);
+  let h = '<div class="card col g10"><div class="sectt">Mau lunas lebih cepat?</div><div class="sub" style="font-size:13px;line-height:1.45">Pilih satu cicilan untuk dilunasi duluan. Saranku mulai dari yang sisanya paling kecil.</div>';
+  h += '<div class="chips">' + rows.map(x => '<button class="chip ' + (x.appId === appId ? 'sel' : '') + '" data-act="focusapp" data-id="' + esc(x.appId) + '" style="min-height:36px">' + esc(appOf(x.appId).name) + '</button>').join('') + '</div>';
+  h += '<div class="field"><label for="f-extra">Sisihkan tiap gajian</label><input id="f-extra" class="inp" inputmode="numeric" data-bind="focusx" value="' + esc(fmtNum(extra)) + '"></div>';
+  h += '<div id="focusres" style="font-size:14px;line-height:1.5">' + focusText(r, endOld, endNew, extra) + '</div>';
+  h += '<div class="sub" style="font-size:12px;line-height:1.45">Cek dulu di aplikasinya apakah pelunasan dipercepat bisa dan apakah bunganya berkurang.</div></div>';
+  return h;
+}
+function focusText(r, endOld, endNew, extra) {
+  const app = appOf(r.appId).name;
+  if (!extra) return 'Tanpa tambahan, ' + esc(app) + ' (sisa ' + rp(r.left) + ') selesai <b>' + esc(monYear(endOld + '-01')) + '</b>.';
+  return 'Sisa ' + esc(app) + ' ' + rp(r.left) + '. Normalnya selesai ' + esc(monYear(endOld + '-01')) + '. Kalau tiap gajian kamu sisihkan ' + rp(extra) + ', bisa lunas sekitar <b>' + esc(monYear((endNew < endOld ? endNew : endOld) + '-01')) + '</b>.';
+}
 /* ===== isi & riwayat tagihan ===== */
 const LOGMAX = 25;
 function logPush(b, a, amt, x) { b.log = (b.log || []).concat([Object.assign({ t: Date.now(), a, amt: amt || 0 }, x || {})]).slice(-LOGMAX); return b; }
@@ -878,11 +935,13 @@ function vRiwayat() {
   const mk = todayISO().slice(0, 7);
   const months = Array.from(new Set(S.hist.map(h => monthKey(h.date)).concat([mk]))).sort().reverse();
   if (!ui.month || !months.includes(ui.month)) ui.month = mk;
-  const rows = S.hist.filter(h => monthKey(h.date) === ui.month), total = rows.reduce((s, h) => s + h.amount, 0);
+  const parts = []; S.bills.forEach(b => (b.log || []).forEach(e => { if (e.a === 'part') { const d = isoOf(new Date(e.t)); if (monthKey(d) === ui.month) parts.push({ b, e, date: d }); } }));
+  const rows = S.hist.filter(h => monthKey(h.date) === ui.month).sort((a, b) => a.date < b.date ? 1 : -1), total = rows.reduce((s, h) => s + h.amount, 0) + parts.reduce((s, x) => s + x.e.amt, 0);
   let h = '<div class="pg" style="padding-top:calc(24px + env(safe-area-inset-top))"><div class="col g4"><span class="dateline">Semua yang sudah dibayar</span><h1 class="t">Riwayat</h1></div>';
   h += '<div class="card big" style="background:#C8F547"><div style="font-size:14px;font-weight:500">Yang sudah beres · ' + esc(monthLabel(ui.month)) + '</div><div class="disp" style="font-size:34px;line-height:1.1">' + rp(total) + '</div></div>';
   h += '<div class="row" style="justify-content:space-between;gap:8px"><div class="chips">' + months.slice(0, 4).map(m => '<button class="chip ' + (ui.month === m ? 'on' : '') + '" data-act="month" data-id="' + m + '">' + esc(MON[+m.slice(5) - 1] + ' ' + m.slice(0, 4)) + '</button>').join('') + '</div><button class="btn alt" data-act="go" data-r="tren" style="flex:none">Lihat tren</button></div>';
-  if (!rows.length) h += '<div class="card sub" style="text-align:center;line-height:1.5">Belum ada tagihan yang ditandai lunas di bulan ini.</div>';
+  if (!rows.length && !parts.length) h += '<div class="card sub" style="text-align:center;line-height:1.5">Belum ada tagihan yang ditandai lunas di bulan ini.</div>';
+  parts.sort((a, b) => b.e.t - a.e.t).forEach(x => { const app = appOf(x.b.appId), p = personOf(x.b.personId); h += '<button class="card row g12" data-act="bill" data-id="' + esc(x.b.id) + '" style="border:0;text-align:left;width:100%">' + tile(app, 44) + '<span class="col" style="flex:1;min-width:0;gap:2px"><span class="bname" style="font-size:16px">' + esc(app.name) + (isMe(x.b.personId) ? '' : ' · ' + esc(p.name)) + '</span><span class="sub">Bayar sebagian · ' + esc(shortD(x.date)) + '</span></span><span class="amt" style="font-size:15px">' + rp(x.e.amt) + '</span></button>'; });
   rows.forEach(x => {
     const app = appOf(x.appId), p = personOf(x.personId);
     h += '<button class="card row g12" data-act="histsheet" data-id="' + esc(x.id) + '" style="border:0;text-align:left;width:100%">' + tile(app, 44) + '<span class="col" style="flex:1;min-width:0;gap:2px"><span class="bname" style="font-size:16px">' + esc(app.name) + '</span><span class="sub">' + esc(x.label) + ' · ' + esc(shortD(x.date)) + '</span></span><span class="col g4" style="align-items:flex-end"><span class="amt">' + rp(x.amount) + '</span>' + (p.me ? '' : personTag(p)) + '</span></button>';
@@ -902,22 +961,28 @@ function vSiapkan() {
   const pc = prepCalc(), wk = weekBuckets(5), avg = avgInc();
   let h = '<div class="pg" style="padding-top:calc(24px + env(safe-area-inset-top))"><div class="col g4"><span class="dateline">Gajian, jajan, dan persiapan</span><h1 class="t">Duit</h1></div>' + duitTabs();
   if (pc) {
-    h += '<div class="hero" style="margin:0"><div style="font-size:13px;color:#CFCBF7">Siapkan dulu sebelum ' + esc(shortD(pc.first.due)) + '</div><div class="heroamt" style="font-size:34px">' + rp(pc.first.amt) + '</div><div style="font-size:12px;line-height:1.5;color:#E6E3FF">Gajian yang masuk duluan dipakai untuk tenggat terdekat.' + (pc.tiers.length > 1 ? ' Lalu tambah ' + rp(pc.total - pc.first.amt) + ' sebelum ' + esc(shortD(pc.last)) + ', jadi total ' + rp(pc.total) + '.' : '') + ' Ini bagian punyamu saja.' + (pc.othTotal > 0 ? ' Talangan orang lain tidak ikut dihitung. Kalau kamu bayar dulu semuanya, sebelum ' + esc(shortD(pc.first.due)) + ' jadi ' + rp(pc.first.amt + pc.othFirst) + ' dan total ' + rp(pc.total + pc.othTotal) + '.' : '') + '</div></div>';
-    if (pc.tiers.length > 1) h += '<div class="card col g10"><div class="sectt">Tenggat punyamu</div>' + pc.tiers.map(x => '<div class="row" style="justify-content:space-between;gap:8px;font-size:14px"><span>' + (x.late ? 'Terlewat · ' : '') + esc(shortD(x.due)) + '</span><span><b>' + rp(x.amt) + '</b> <span class="sub" style="font-size:12px">· total ' + rp(x.cum) + '</span></span></div>').join('') + '</div>';
+    const t2 = pc.tiers[1];
+    h += '<div class="hero" style="margin:0"><div style="font-size:13px;color:#CFCBF7">Siapkan sebelum ' + esc(shortD(pc.first.due)) + '</div><div class="heroamt" style="font-size:34px">' + rp(pc.first.amt) + '</div>' + (t2 ? '<div style="font-size:13px;color:#E6E3FF">Lalu ' + rp(t2.amt) + ' sebelum ' + esc(shortD(t2.due)) + (pc.tiers.length > 2 ? ', dan seterusnya' : '') + '</div>' : '') + (pc.othTotal > 0 ? '<div style="font-size:12px;color:#CFCBF7;margin-top:6px">Belum termasuk talangan orang lain ' + rp(pc.othTotal) + '</div>' : '') + '</div>';
+    if (pc.tiers.length > 2) h += '<div class="card col g10"><div class="sectt">Tenggat punyamu</div>' + pc.tiers.map(x => '<div class="row" style="justify-content:space-between;gap:8px;font-size:14px"><span>' + (x.late ? 'Terlewat · ' : '') + esc(shortD(x.due)) + '</span><b>' + rp(x.amt) + '</b></div>').join('') + '</div>';
   } else h += '<div class="card sub" style="text-align:center;line-height:1.5">Tidak ada tagihanmu yang tersisa untuk disiapkan.</div>';
   if (!avg) h += '<div class="card col g10"><div style="font-size:13px;line-height:1.45">Catat gajianmu dulu supaya kelihatan apakah setiap minggu aman atau ketat.</div><button class="btn ink-lime" data-act="sheet" data-s="inc" style="align-self:flex-start">Catat gajian</button></div>';
+  const empty = [];
+  ui.wopen = ui.wopen || {};
   wk.forEach((w, i) => {
     const mine = w.its.filter(o => isMe(o.personId)), oth = w.its.filter(o => !isMe(o.personId) && !o.reimbursed);
     const mSum = mine.reduce((s, o) => s + remaining(o), 0), oSum = oth.reduce((s, o) => s + remaining(o), 0);
-    const pct = avg > 0 && mSum > 0 ? Math.round(mSum / avg * 100) : null, stt = prepStatus(pct);
+    if (!mine.length && !oth.length) { empty.push(rangeLabel(w.from, w.to)); return; }
+    const pct = avg > 0 && mSum > 0 ? Math.round(mSum / avg * 100) : null, stt = prepStatus(pct), open = !!ui.wopen[i];
     const agg = {}; w.its.forEach(o => { if (!isMe(o.personId) && o.reimbursed) return; const k = o.appId + '|' + o.personId; (agg[k] = agg[k] || { o, n: 0, sum: 0 }); agg[k].n++; agg[k].sum += remaining(o); });
     const lines = Object.values(agg).map(x => '<div class="row" style="justify-content:space-between;gap:8px;font-size:13px"><span class="row g6" style="min-width:0">' + avatar(personOf(x.o.personId), 20) + '<span class="ell">' + esc(appOf(x.o.appId).name) + (x.n > 1 ? ' ×' + x.n : '') + (isMe(x.o.personId) ? '' : ' · ' + esc(personOf(x.o.personId).name)) + '</span></span><b>' + rp(x.sum) + '</b></div>').join('');
-    const bar = pct != null ? '<div style="height:10px;background:var(--pill);border-radius:6px;overflow:hidden"><div style="width:' + Math.min(100, pct) + '%;height:100%;background:' + (pct <= 70 ? '#6BCB77' : pct <= 100 ? '#FFB02E' : '#D9381E') + ';border-radius:6px"></div></div><div class="sub" style="font-size:11px">' + pct + '% dari rata-rata gajian</div>' : '';
+    const bar = pct != null ? '<div style="height:8px;background:var(--pill);border-radius:6px;overflow:hidden"><div style="width:' + Math.min(100, pct) + '%;height:100%;background:' + (pct <= 70 ? '#6BCB77' : pct <= 100 ? '#FFB02E' : '#D9381E') + ';border-radius:6px"></div></div>' : '';
     const tagc = { Aman: 'ok', Ketat: 'soon', Kurang: 'late' }[stt];
-    h += '<div class="card col g10"><div class="row" style="justify-content:space-between"><div class="col g4"><span class="sub">' + (i === 0 ? 'Minggu ini · ' : '') + esc(rangeLabel(w.from, w.to)) + '</span><span class="disp" style="font-size:22px">' + rp(mSum) + '</span></div>' + (stt ? '<span class="cd ' + tagc + '">' + stt + '</span>' : '') + '</div>' +
-      (lines ? '<div class="col g6" style="border-top:1.5px solid var(--pill);padding-top:10px">' + lines + '</div>' : '<div class="sub">Tidak ada yang jatuh tempo.</div>') + bar + (oSum > 0 && mSum > 0 ? '<div class="sub" style="font-size:11px">Talangan orang lain ' + rp(oSum) + '</div>' : '') + '</div>';
+    h += '<div class="card col g10"><button class="row rowbtn" data-act="wtog" data-id="' + i + '" aria-expanded="' + open + '" style="justify-content:space-between;align-items:flex-start;text-align:left"><span class="col g4"><span class="sub">' + (i === 0 ? 'Minggu ini · ' : '') + esc(rangeLabel(w.from, w.to)) + '</span><span class="disp" style="font-size:22px">' + rp(mSum) + '</span></span>' + (stt ? '<span class="cd ' + tagc + '">' + stt + '</span>' : '') + '</button>' + bar +
+      '<button class="lnk" data-act="wtog" data-id="' + i + '" style="align-self:flex-start;padding-left:0;font-size:13px">' + Object.keys(agg).length + ' tagihan' + (oSum > 0 ? ' · talangan ' + rp(oSum) : '') + (open ? ' · tutup' : ' · lihat rincian') + '</button>' +
+      (open ? '<div class="col g6" style="border-top:1.5px solid var(--pill);padding-top:10px">' + lines + (pct != null ? '<div class="sub" style="font-size:11px">' + pct + '% dari rata-rata gajian</div>' : '') + '</div>' : '') + '</div>';
   });
-  h += '<div class="sub" style="text-align:center;font-size:11px;line-height:1.5">Kartu mingguan di bawah hanya gambaran kasar' + (avg ? ' (anggapan gajian rata-rata ' + rp(avg) + ')' : '') + ', karena gajianmu tidak selalu rutin. Hitungan utama di atas berdasarkan tenggat. Bulan depan hanya menghitung cicilan tetap dan tagihan yang sudah dicatat.</div>';
+  if (empty.length) h += '<div class="card sub" style="font-size:13px;padding:12px 14px">' + esc(empty.join(' dan ')) + ': tidak ada tagihan</div>';
+  h += '<div class="sub" style="text-align:center;font-size:11px;line-height:1.5">Status mingguan cuma perkiraan dari rata-rata gajianmu' + (avg ? ' (' + rp(avg) + ')' : '') + '.</div>';
   return h + '</div>';
 }
 function vDuitMain() {
@@ -929,13 +994,12 @@ function vDuitMain() {
   const ratio = lim > 0 ? spent / lim : 0, mx = Math.max.apply(null, inc.map(x => x.amount).concat([1]));
   let h = '<div class="pg" style="padding-top:calc(24px + env(safe-area-inset-top))"><div class="col g4"><span class="dateline">Gajian dan jajan mingguan</span><h1 class="t">Duit</h1></div>' + duitTabs();
   h += sisaBan('margin:0;width:100%');
-  h += '<div class="card big col g12"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px"><div class="col g4"><div class="sub" style="font-size:14px">Rata-rata gajian per minggu</div><div class="disp" style="font-size:29px;line-height:1.1">' + rp(avg) + '</div></div><button class="btn ink-lime" data-act="sheet" data-s="inc" style="flex:none">Catat gajian</button></div>';
-  if (inc.length) {
-    h += '<div style="display:grid;grid-template-columns:repeat(' + inc.length + ',minmax(0,1fr));gap:10px;align-items:end;height:130px">' + inc.map((x, i) => '<div class="bcol" style="gap:6px"><i class="' + (i === inc.length - 1 ? 'hp' : 'hl') + '" style="height:' + Math.max(8, Math.round(x.amount / mx * 90)) + 'px;border-radius:10px"></i><span class="sub" style="font-size:12px">' + esc(shortD(x.date)) + '</span></div>').join('') + '</div>';
-  } else h += '<div class="sub" style="line-height:1.5">Belum ada catatan gajian. Catat tiap kali gajian supaya kelihatan rata-ratanya.</div>';
-  if (inc.length) h += '<div style="background:var(--bg);border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.45">Tagihan 4 minggu ke depan sekitar <b>' + rp(perW) + ' per minggu</b>' + (avg > 0 ? ', atau <b>' + Math.round(perW / avg * 100) + '%</b> dari rata-rata gajianmu.' : '.') + '</div>';
-  else if (due28 > 0) h += '<div style="background:var(--bg);border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.45">Tagihan 4 minggu ke depan sekitar <b>' + rp(perW) + ' per minggu</b>.</div>';
-  if (S.inc.length) h += '<div class="col" style="border-top:1.5px solid var(--pill)">' + S.inc.slice().reverse().slice(0, 4).map(x => '<div class="row" style="justify-content:space-between;min-height:44px;font-size:14px"><span>' + esc(shortD(x.date)) + ' · <b>' + rp(x.amount) + '</b></span><button class="btn alt" data-act="delinc" data-id="' + esc(x.id) + '" style="height:36px;border-radius:10px;font-size:13px">Hapus</button></div>').join('') + '</div>';
+  h += '<button class="ban" data-act="sheet" data-s="cekbeli" style="background:#fff;color:var(--ink);margin:0;width:100%"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M6 6h15l-2 8H8L6 3H3"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg><span style="flex:1"><b>Cek dulu sebelum beli.</b> Lihat efek cicilan baru ke tagihanmu.</span>' + CHEVR + '</button>';
+  const last = S.inc.length ? S.inc.slice().sort((a, b) => a.date < b.date ? -1 : 1).slice(-1)[0] : null, ago = last ? diffDays(t, last.date) : null;
+  h += '<div class="card col g10"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px"><div class="col g4"><div class="sub" style="font-size:13px">' + (last ? 'Gajian terakhir · ' + esc(shortD(last.date)) : 'Gajian') + '</div><div class="disp" style="font-size:24px;line-height:1.1">' + (last ? rp(last.amount) : 'Belum dicatat') + '</div>' + (inc.length > 1 ? '<div class="sub" style="font-size:12px">Rata-rata ' + rp(avg) + ' per gajian</div>' : '') + '</div><button class="btn ink-lime" data-act="sheet" data-s="inc" style="flex:none;height:44px">Catat gajian</button></div>';
+  if (!last) h += '<div class="sub" style="font-size:13px;line-height:1.45">Catat tiap kali gajian supaya hitungan Siapkan pas.</div>';
+  else if (ago > 9) h += '<div style="background:#FFE6D1;color:#8A3200;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45">Sudah ' + ago + ' hari belum ada gajian yang dicatat. Kalau sudah gajian, catat supaya hitungan Siapkan pas.</div>';
+  if (S.inc.length) h += '<div class="col" style="border-top:1.5px solid var(--pill)">' + S.inc.slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 4).map(x => '<div class="row" style="justify-content:space-between;min-height:40px;font-size:14px"><span>' + esc(shortD(x.date)) + ' · <b>' + rp(x.amount) + '</b></span><button data-act="delinc" data-id="' + esc(x.id) + '" aria-label="Hapus gajian" class="lnk" style="font-size:13px">Hapus</button></div>').join('') + '</div>';
   h += '</div>';
   const barc = ratio > 1 ? '#D9381E' : ratio >= .6 ? '#FFB02E' : '#6BCB77';
   h += '<div class="card big col g12"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px"><div class="col g4"><div class="sub" style="font-size:14px">Jajan minggu ini</div><div class="disp" style="font-size:29px;line-height:1.1">' + rp(spent) + '</div></div><button class="btn alt" data-act="sheet" data-s="spd" style="flex:none">Catat jajan</button></div>' +
@@ -1005,6 +1069,7 @@ function openSheet(type, id) {
   if (type === 'bill') d.payer = 'me';
   if (type === 'import') d.text = '';
   if (type === 'pin') { d.p0 = ''; d.p1 = ''; d.p2 = ''; }
+  if (type === 'cekbeli') { d.per = ''; d.n = 3; d.note = ''; }
   if (type === 'alloc') { d.gaji = ui.allocGaji || 0; d.groups = allocGroups(); d.alloc = {}; d.alloc = allocSuggest(d); }
   if (type === 'inc') { d.amount = ''; d.date = todayISO(); }
   if (type === 'spd') { d.amount = ''; d.note = ''; d.date = todayISO(); }
@@ -1056,6 +1121,11 @@ function drawSheet() {
     h = sheetHead(d.id ? 'Ubah jenis' : 'Tambah jenis') + '<div class="field"><label for="sh-name">Nama jenis</label><input id="sh-name" class="inp" data-bind="shname" maxlength="30" value="' + esc(d.name) + '" placeholder="Contoh: Pinjaman harian"></div>' +
       '<div class="field"><span class="lbl">Cara hitung</span><div class="seg"><button class="' + (!d.inst ? 'on' : '') + '" data-act="shinst" data-v="0">Berulang tiap bulan</button><button class="' + (d.inst ? 'on' : '') + '" data-act="shinst" data-v="1">Cicilan x dari y</button></div><div class="sub" style="font-size:12px;line-height:1.4">Cicilan x dari y berhenti sendiri setelah cicilan terakhir dilunasi.</div></div>' + err +
       '<button class="btn full ink-lime" data-act="savetype">Simpan</button>' + (d.id ? '<button class="btn danger" data-act="deltype" style="height:48px">Hapus jenis</button>' : '');
+  } else if (d.type === 'cekbeli') {
+    h = sheetHead('Cek dulu sebelum beli') + '<div class="field"><label for="ck-note">Mau beli apa? <span class="sub" style="font-weight:400">(boleh kosong)</span></label><input id="ck-note" class="inp" maxlength="40" data-bind="ceknote" value="' + esc(d.note) + '" placeholder="Contoh: HP Mama"></div>' +
+      '<div class="field"><label for="ck-per">Cicilan per bulan</label><input id="ck-per" class="inp" inputmode="numeric" placeholder="Rp0" autocomplete="off" data-bind="cekper" value="' + esc(d.per) + '" style="font-size:22px;font-weight:500"></div>' +
+      '<div class="field"><span class="lbl">Berapa bulan</span><div class="seg" style="grid-template-columns:repeat(4,1fr)">' + [3, 6, 9, 12].map(n => '<button class="' + (d.n === n ? 'on' : '') + '" data-act="cekn" data-id="' + n + '">' + n + 'x</button>').join('') + '</div></div>' +
+      '<div id="cekres" class="col g10">' + cekHTML(d) + '</div>' + err + '<button class="btn full ink-lime" data-act="cekadd">Jadi beli, tambahkan ke tagihan</button><div class="sub" style="font-size:12px;text-align:center">Tidak ada yang tersimpan sampai kamu tekan tombol di atas.</div>';
   } else if (d.type === 'pin') {
     const cur = !!pinGet(), off = d.id === 'off', fld = (id, bind, lbl, val) => '<div class="field"><label for="' + id + '">' + lbl + '</label><input id="' + id + '" class="inp" type="password" inputmode="numeric" maxlength="4" autocomplete="off" data-bind="' + bind + '" value="' + esc(val) + '"></div>';
     h = sheetHead(off ? 'Matikan PIN' : cur ? 'Ganti PIN' : 'Pasang PIN') + (cur ? fld('sh-p0', 'shp0', 'PIN yang sekarang', d.p0) : '') + (off ? '' : fld('sh-p1', 'shp1', 'PIN baru (4 angka)', d.p1) + fld('sh-p2', 'shp2', 'Ulangi PIN baru', d.p2)) + err + '<button class="btn full ink-lime" data-act="dopin">' + (off ? 'Matikan PIN' : 'Simpan PIN') + '</button>';
@@ -1134,7 +1204,9 @@ function pushCard() {
   else if (st === 'on') { msg = 'Aktif. Tiap pagi sekitar jam 08.00 kamu dapat notifikasi untuk tagihan yang jatuh tempo sesuai pengingat di atas, dan yang baru terlewat.'; btn = '<button class="btn alt" data-act="pushtest">Tes notifikasi</button><button class="btn danger" data-act="pushoff">Matikan</button>'; }
   else if (st === 'off') { msg = 'Dapat pengingat tagihan langsung dari app, tanpa kalender.'; btn = '<button class="btn ink-lime" data-act="pushon">Aktifkan notifikasi</button>'; }
   else msg = 'Memeriksa status...';
-  return '<div class="card sect"><div class="sectt">Notifikasi</div><div class="sub" style="font-size:13px;line-height:1.45">' + msg + '</div>' + (btn ? '<div class="row g8" style="flex-wrap:wrap">' + btn + '</div>' : '') + '</div>';
+  const nf = S.settings.notif || {}, tg = (k, t, d) => '<button class="row g10 rowbtn" data-act="nftog" data-id="' + k + '" role="switch" aria-checked="' + !!nf[k] + '" style="justify-content:space-between;min-height:48px;text-align:left;border-top:1.5px solid var(--pill)"><span class="col" style="gap:2px"><b style="font-size:14px">' + t + '</b><span class="sub" style="font-size:12px">' + d + '</span></span><span style="width:46px;height:28px;border-radius:14px;flex:none;position:relative;background:' + (nf[k] ? '#1B1464' : '#D9D5F2') + '"><span style="position:absolute;top:3px;left:' + (nf[k] ? 21 : 3) + 'px;width:22px;height:22px;border-radius:50%;background:' + (nf[k] ? '#C8F547' : '#fff') + '"></span></span></button>';
+  const extra = st === 'on' ? '<div class="col">' + tg('weekly', 'Ringkasan tiap Senin', 'Tagihan minggu ini dan yang paling dekat') + tg('tagih', 'Pengingat menagih', '2 hari sebelum talangan jatuh tempo') + tg('telat', 'Talangan belum diganti', 'Senin dan Kamis, kalau ada yang telat') + '</div>' : '';
+  return '<div class="card sect"><div class="sectt">Notifikasi</div><div class="sub" style="font-size:13px;line-height:1.45">' + msg + '</div>' + extra + (btn ? '<div class="row g8" style="flex-wrap:wrap">' + btn + '</div>' : '') + '</div>';
 }
 
 const A = {
@@ -1232,6 +1304,18 @@ const A = {
   sisaview: t => { ui.sisaAll = t.dataset.v === 'all'; render(); },
   billpartial: () => { const id = ui.sheet.id; openSheet('partial', id); },
   earlytog: () => { ui.earlyOpen = !ui.earlyOpen; render(); },
+  nftog: t => { const k = t.dataset.id; S.settings.notif = Object.assign({}, S.settings.notif, { [k]: !(S.settings.notif || {})[k] }); if (saveSettings()) render(); },
+  focusapp: t => { const f = focusGet() || {}; f.appId = t.dataset.id; focusSet(f); render(); },
+  cekn: t => { ui.sheet.n = +t.dataset.id; drawSheet(); },
+  cekadd: () => {
+    const d = ui.sheet, per = digits(d.per); if (!per) { d.err = 'Isi cicilan per bulannya.'; return drawSheet(); }
+    const ty = S.settings.types.find(x => x.inst) || S.settings.types[0], due = shiftMonthKey(todayISO().slice(0, 7), 1) + '-' + String(Math.min(28, parseD(todayISO()).getDate())).padStart(2, '0');
+    closeSheet(); ui.editing = null; go('tambah'); ui.quick = false;
+    ui.draft = Object.assign(newDraft(), { typeId: ty.id, amount: fmtNum(per), inst: 1, instTotal: d.n, due, dueAuto: false, note: (d.note || '').trim() });
+    render(); toast('Pilih aplikasinya lalu simpan.');
+  },
+  wtog: t => { ui.wopen = ui.wopen || {}; ui.wopen[t.dataset.id] = !ui.wopen[t.dataset.id]; render(); },
+  ptog: t => { ui.popen = ui.popen || {}; ui.popen[t.dataset.id] = !ui.popen[t.dataset.id]; render(); },
   logall: () => { ui.sheet.logAll = true; drawSheet(); },
   billedit: () => { const id = ui.sheet.id; closeSheet(); A.edit({ dataset: { id } }); },
   billdel: () => {
@@ -1497,6 +1581,9 @@ document.addEventListener('input', e => {
   else if (b === 'crate') { ui.draft.crate = t.value; const e = $('#calcres'); if (e) e.innerHTML = calcText(ui.draft); }
   else if (b === 'shamt') ui.sheet.amount = fmtMoney();
   else if (b === 'shimp') ui.sheet.text = t.value;
+  else if (b === 'cekper') { ui.sheet.per = fmtMoney(); const e = $('#cekres'); if (e) e.innerHTML = cekHTML(ui.sheet); }
+  else if (b === 'ceknote') ui.sheet.note = t.value;
+  else if (b === 'focusx') { const n = digits(t.value); t.value = n ? fmtNum(n) : ''; const f = focusGet() || {}; f.extra = n; focusSet(f); const rows = sisaRows(false), r = rows.find(x => x.appId === f.appId) || rows.slice().sort((a, b) => a.left - b.left)[0]; if (r) { const e = $('#focusres'); if (e) { const tmp = document.createElement('div'); tmp.innerHTML = focusHTML(rows); const nr = tmp.querySelector('#focusres'); if (nr) e.innerHTML = nr.innerHTML; } } }
   else if (b === 'bq') { ui.bq = t.value; ui.bqFocus = true; render(); }
   else if (b === 'shp0' || b === 'shp1' || b === 'shp2') { const v = t.value.replace(/\D/g, '').slice(0, 4); t.value = v; ui.sheet['p' + b.slice(3)] = v; }
   else if (b === 'lgem') (ui.login || (ui.login = {})).email = t.value;
