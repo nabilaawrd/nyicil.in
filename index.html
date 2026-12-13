@@ -773,7 +773,7 @@ function bqMatch(b, q) {
 }
 function bqBox() {
   const q = ui.bq || '';
-  return '<div class="pg" style="padding-top:0;padding-bottom:0"><div class="row g8" style="position:relative"><input id="b-q" class="inp" type="search" inputmode="search" enterkeyhint="search" placeholder="Cari tagihan: Iky, SPayLater, 70000" autocomplete="off" data-bind="bq" aria-label="Cari tagihan" value="' + esc(q) + '">' + (q ? '<button data-act="bqclear" aria-label="Hapus pencarian" style="position:absolute;right:6px;top:6px;width:40px;height:40px;border:0;border-radius:50%;background:var(--pill);font-size:18px">×</button>' : '') + '</div></div>';
+  return '<div class="pg" style="padding-top:2px;padding-bottom:16px"><div class="row g8" style="position:relative"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B6790" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" style="position:absolute;left:16px;top:15px;pointer-events:none"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="b-q" class="inp" style="height:50px;padding-left:46px;font-size:15px" type="search" inputmode="search" enterkeyhint="search" placeholder="Cari tagihan atau nama orang" autocomplete="off" data-bind="bq" aria-label="Cari tagihan" value="' + esc(q) + '">' + (q ? '<button data-act="bqclear" aria-label="Hapus pencarian" style="position:absolute;right:6px;top:6px;width:40px;height:40px;border:0;border-radius:50%;background:var(--pill);font-size:18px">×</button>' : '') + '</div></div>';
 }
 function bqResults(q) {
   const r = S.bills.filter(b => bqMatch(b, q)).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
