@@ -154,7 +154,7 @@ h1.t2{font-family:'Bricolage Grotesque',sans-serif;font-size:27px;font-weight:80
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <script src="config.js?v=20261208b"></script>
-</head>
+<script>window.NYICIL_BUILD="1797195223";</script></head>
 <body>
 <div id="app"><div id="banner"></div><main id="view"></main></div>
 <nav id="nav"><div id="navin"></div></nav>
@@ -1595,6 +1595,24 @@ function render() {
 Store.onChange = () => { render(); };
 ui.route = routeFromHash();
 if (ui.route === 'tambah') ui.draft = null;
+
+/* ===== update otomatis (versi web) ===== */
+let updBusy = false;
+async function checkUpdate() {
+  if (!window.NYICIL_BUILD || updBusy || !/^https?:/.test(location.protocol)) return;
+  updBusy = true;
+  try {
+    const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return;
+    const v = (await r.text()).trim();
+    if (v && v !== window.NYICIL_BUILD) {
+      try { await fetch('./', { cache: 'reload' }); await fetch('index.html', { cache: 'reload' }); } catch (e) {}
+      if (!ui.sheet && ui.route !== 'tambah') location.reload();
+      else toast('Ada versi baru.', 'Muat ulang', () => location.reload());
+    }
+  } catch (e) {} finally { updBusy = false; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(); });
+setTimeout(checkUpdate, 1500);
 bkInit();
 render();
 lockShow();
