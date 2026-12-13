@@ -85,6 +85,17 @@ h1.t2{font-family:'Bricolage Grotesque',sans-serif;font-size:27px;font-weight:80
 .err{color:var(--red);font-size:13px;font-weight:700}
 .sect{display:flex;flex-direction:column;gap:10px}
 .sectt{font-size:15px;font-weight:700}
+.isi{border-radius:18px;background:var(--bg,#F3F0FF);padding:4px 14px}
+.isi .ir{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:9px 0;font-size:14px}
+.isi .ir+.ir{border-top:1.5px solid var(--pill)}
+.isi .ir b{font-weight:600}
+.isi .ir small{display:block;font-size:12px;color:#6B6790;margin-top:2px}
+.isi .ir .am{white-space:nowrap;font-weight:600}
+.lg{display:flex;flex-direction:column}
+.lg .lr{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:13px;line-height:1.4}
+.lg .lr i{width:8px;height:8px;border-radius:50%;background:#B9B3E8;flex:none;margin-top:6px}
+.lg .lr span{flex:1;min-width:0}
+.lg .lr em{font-style:normal;color:#6B6790;font-size:12px;white-space:nowrap}
 .pg{padding:0 20px;display:flex;flex-direction:column;gap:14px}
 #nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center;pointer-events:none}
 #nav>div{pointer-events:auto;width:100%;max-width:430px;background:#fff;border-top:1.5px solid var(--line2);padding:10px 16px calc(14px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between}
@@ -411,7 +422,7 @@ function nextPeriod(b) {
   delete nb._doc;
   nb.paid = 0; nb.reimbursed = false; delete nb.paidOther;
   if (b.instTotal > 0) { if (b.inst >= b.instTotal) return null; nb.inst = b.inst + 1; nb.estimated = false; }
-  else nb.estimated = true;
+  else { nb.estimated = true; if (nb.items) nb.items = []; }
   nb.due = addMonths(b.due, 1, b.dueDay);
   return nb;
 }
@@ -420,7 +431,7 @@ function doPay(b, direct) {
   const claim = other && direct && fr > 0 ? fr : ow, reimb = other && direct ? (fr === 0 || !!b.reimbursed) : !!b.reimbursed;
   put('hist-' + hid, { kind: 'hist', id: hid, billId: b.id, appId: b.appId, typeId: b.typeId, personId: b.personId, amount: b.amount, claim, date: todayISO(), label: billLabel(b), note: b.note || '', reimbursed: reimb });
   const nb = nextPeriod(b);
-  if (nb) put('bill-' + b.id, nb); else del('bill-' + b.id);
+  if (nb) { logPush(nb, 'pay', remaining(b), { lbl: billLabel(b) }); put('bill-' + b.id, nb); } else del('bill-' + b.id);
   return { id: b.id, prev, hid, more: !!nb };
 }
 function payMany(ids, opts) {
@@ -700,6 +711,7 @@ function qLump(q, due) {
   const rule = APP_RULES[q.appId] || {};
   return S.bills.find(b => b.lump && b.appId === q.appId && b.personId === q.personId && remaining(b) > 0 && (rule.oneoff || b.due === due)) || null;
 }
+const qParts = q => String(q.amount || '').split('+').map(x => digits(x)).filter(Boolean);
 const who0 = q => isMe(q.personId) ? '' : ' (' + personOf(q.personId).name + ')';
 function qPlan(q) {
   const amt = qSum(q.amount), due = qDue(q), app = appOf(q.appId), who = isMe(q.personId) ? '' : ' (' + esc(personOf(q.personId).name) + ')';
@@ -717,6 +729,34 @@ function qPlan(q) {
   return p;
 }
 
+
+/* ===== isi & riwayat tagihan ===== */
+const LOGMAX = 25;
+function logPush(b, a, amt, x) { b.log = (b.log || []).concat([Object.assign({ t: Date.now(), a, amt: amt || 0 }, x || {})]).slice(-LOGMAX); return b; }
+const tShort = t => { const d = new Date(t); return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0'); };
+const dShort = t => { const d = new Date(t); return d.getDate() + ' ' + MON[d.getMonth()]; };
+function logText(e) {
+  const n = e.n ? ' ' + e.n : '';
+  if (e.a === 'new') return ['Dibuat' + n, rp(e.amt)];
+  if (e.a === 'add') return ['Ditambah' + n, '+' + rp(e.amt)];
+  if (e.a === 'part') return ['Bayar sebagian' + (e.by ? ' (dibayar ' + e.by + ')' : ''), '−' + rp(e.amt)];
+  if (e.a === 'pay') return ['Lunas' + (e.lbl ? ' · ' + e.lbl : ''), rp(e.amt)];
+  if (e.a === 'edit') return ['Diubah' + (e.x ? ': ' + e.x : ''), ''];
+  if (e.a === 'undo') return ['Dibatalkan' + n, '−' + rp(e.amt)];
+  return [e.a, rp(e.amt)];
+}
+function isiHTML(b) {
+  const it = b.items || []; if (!it.length || !(b.lump || it.length > 1)) return '';
+  const sum = it.reduce((a, x) => a + x.amt, 0), before = b.amount - sum;
+  let rows = it.slice().reverse().map(x => '<div class="ir"><span><b>' + esc(x.n || 'Tanpa nama') + '</b><small>' + esc(dShort(x.t)) + '</small></span><span class="am">' + rp(x.amt) + '</span></div>').join('');
+  if (before > 0) rows += '<div class="ir"><span>Sebelumnya<small>belum ada rinciannya</small></span><span class="am">' + rp(before) + '</span></div>';
+  return '<div class="col g8"><div class="row" style="justify-content:space-between"><span class="sectt">Isi tagihan</span><span class="sub" style="font-size:12px">' + it.length + ' belanja</span></div><div class="isi">' + rows + '</div></div>';
+}
+function logHTML(b, all) {
+  const lg = (b.log || []).slice().reverse(); if (!lg.length) return '';
+  const show = all ? lg : lg.slice(0, 3);
+  return '<div class="col g4"><span class="sectt">Riwayat</span><div class="lg">' + show.map(e => { const t = logText(e); return '<div class="lr"><i></i><span>' + esc(t[0]) + '<em style="display:block">' + esc(tShort(e.t)) + '</em></span>' + (t[1] ? '<em style="color:var(--ink);font-size:13px;font-weight:600">' + esc(t[1]) + '</em>' : '') + '</div>'; }).join('') + '</div>' + (!all && lg.length > 3 ? '<button class="lnk" data-act="logall" style="align-self:flex-start;padding-left:0">Lihat semua (' + lg.length + ')</button>' : '') + '</div>';
+}
 /* ===== daftar baru ditambah ===== */
 const REC_KEY = 'nyicil-recent';
 function recLoad() { try { return (JSON.parse(localStorage.getItem(REC_KEY) || '[]') || []).filter(x => x && Date.now() - x.t < 7 * 864e5); } catch (e) { return []; } }
@@ -788,12 +828,12 @@ function vQuick() {
   const kinds = [['sekali', qLabel(q)], ['cicil', 'Cicilan 3x'], ['biasa', 'Biasa']];
   let h = '<div class="pg" style="padding-top:calc(24px + env(safe-area-inset-top))"><div class="col g4"><span class="dateline">Jajan cepat</span><h1 class="t">Tambah</h1></div>' + qToggle(true);
   h += '<div class="field"><label for="q-amt">' + (q.kind === 'cicil' && rateOf(q.appId, 3) == null ? 'Nominal per bulan' : 'Nominal') + '</label><div class="row g8"><input id="q-amt" class="inp" inputmode="numeric" placeholder="Rp0" autocomplete="off" data-bind="qamt" value="' + esc(q.amount) + '" style="font-size:28px;font-weight:500;height:60px;flex:1;min-width:0"><button type="button" class="btn alt" data-act="qplus" aria-label="Tambah nominal lagi" style="height:60px;width:60px;font-size:28px;padding:0">+</button></div><div class="sub" style="font-size:12px">Ada beberapa? Tekan + di antara angkanya, nanti dijumlah.</div></div>';
+  h += '<div class="field"><label for="q-note">Nama barang <span class="sub" style="font-weight:400">(boleh kosong)</span></label><input id="q-note" class="inp" maxlength="40" autocomplete="off" data-bind="qnote" value="' + esc(q.note) + '" placeholder="Contoh: Seblak, Leker coklat"></div>';
   h += '<div class="field"><span class="lbl">Jenis</span><div class="seg" style="grid-template-columns:repeat(3,1fr)">' + kinds.map(k => '<button class="' + (q.kind === k[0] ? 'on' : '') + '" data-act="qkind" data-id="' + k[0] + '">' + esc(k[1]) + '</button>').join('') + '</div></div>';
   h += '<div class="field"><span class="lbl">Aplikasi</span><div class="chips">' + apps.map(a => '<button class="chip ' + (q.appId === a.id ? 'sel' : '') + '" data-act="qapp" data-id="' + esc(a.id) + '"><span class="dot" style="background:' + (COLORS.includes(a.color) ? a.color : '#5A5680') + '"></span>' + esc(a.name) + '</button>').join('') + '</div></div>';
   h += '<div class="field"><span class="lbl">Punya siapa</span><div class="chips">' + s.people.map(x => '<button class="chip av ' + (q.personId === x.id ? 'sel' : '') + '" data-act="qperson" data-id="' + esc(x.id) + '">' + avatar(x, 32) + esc(x.name) + '</button>').join('') + '</div></div>';
   h += '<div id="qprev" class="card sub" style="line-height:1.5;color:var(--ink)">' + p.text + '</div>';
-  h += '<div class="chips"><button class="chip add" data-act="qnotet">' + (q.noteOpen ? 'Tutup catatan' : '+ Catatan') + '</button><button class="chip add" data-act="qdatet">' + (q.dateOpen ? 'Tutup tanggal' : 'Ubah tanggal') + '</button></div>';
-  if (q.noteOpen) h += '<div class="field"><label for="q-note">Catatan (opsional)</label><input id="q-note" class="inp" maxlength="40" autocomplete="off" data-bind="qnote" value="' + esc(q.note) + '" placeholder="Contoh: Martabak"></div>';
+  h += '<div class="chips"><button class="chip add" data-act="qdatet">' + (q.dateOpen ? 'Tutup tanggal' : 'Ubah tanggal') + '</button></div>';
   if (q.dateOpen) h += '<div class="field"><label for="q-due">Jatuh tempo</label><input id="q-due" class="inp" type="date" data-bind="qdue" value="' + esc(qDue(q)) + '"></div>';
   h += '<div id="qerr" class="err" role="alert">' + esc(q.err) + '</div>';
   h += '<button class="btn full ink-lime" data-act="qsave">Simpan</button><button class="btn alt full" data-act="qmore" style="height:48px">Simpan dan tambah lagi</button>';
@@ -1034,7 +1074,7 @@ function drawSheet() {
       (b.paid > 0 ? '<div class="sub" style="line-height:1.4">Sudah dibayar ' + rp(b.paid) + ' dari ' + rp(b.amount) + (parts.length ? '. Dibayar oleh ' + parts.join(', ') + '.' : '') + '</div>' : '') +
       (other ? payerSeg(d, p, 'Siapa yang bayar ke ' + app.name + '?', 'Aku dulu, nanti diganti', p.name + ' bayar langsung') : '') +
       '<button class="btn full ink-lime" data-act="billpay">' + (direct ? 'Tandai lunas dan sudah diganti' : 'Tandai lunas') + '</button>' +
-      '<div class="row g8"><button class="btn alt" data-act="billpartial" style="flex:1;height:46px;padding:0 8px">Bayar sebagian</button><button class="btn alt" data-act="billedit" style="flex:1;height:46px;padding:0 8px">Ubah</button><button class="btn danger" data-act="billdel" style="flex:1;height:46px;padding:0 8px">Hapus</button></div><div class="row" style="justify-content:center;flex-wrap:wrap;gap:4px">' + (ui.dlAvail ? '<button class="lnk" data-act="billics">Ingatkan di kalender</button>' : '') + '</div>';
+      '<div class="row g8"><button class="btn alt" data-act="billpartial" style="flex:1;height:46px;padding:0 6px;font-size:14px;white-space:nowrap">Bayar sebagian</button><button class="btn alt" data-act="billedit" style="flex:1;height:46px;padding:0 6px;font-size:14px;white-space:nowrap">Ubah</button><button class="btn danger" data-act="billdel" style="flex:1;height:46px;padding:0 6px;font-size:14px;white-space:nowrap">Hapus</button></div>' + isiHTML(b) + logHTML(b, d.logAll) + (ui.dlAvail ? '<div class="row" style="justify-content:center"><button class="lnk" data-act="billics">Ingatkan di kalender</button></div>' : '');
   } else if (d.type === 'import') {
     h = sheetHead('Impor data') + '<div class="sub" style="line-height:1.4">Tempel kode impor dari Claude atau file cadangan (.json) di sini. Catatan yang sama akan diperbarui, yang lain tidak dihapus.</div><label class="btn alt" style="position:relative;cursor:pointer;align-self:flex-start">Pilih file cadangan<input class="vh" type="file" accept=".json,application/json,text/plain" data-act="impfile"></label><textarea id="sh-imp" class="inp ta" data-bind="shimp" aria-label="Kode impor" style="font-family:monospace;font-size:12px;min-height:160px">' + esc(d.text) + '</textarea>' + err + '<button class="btn full ink-lime" data-act="doimport">Impor</button>';
   } else if (d.type === 'alloc') {
@@ -1185,6 +1225,7 @@ const A = {
   },
   sisaview: t => { ui.sisaAll = t.dataset.v === 'all'; render(); },
   billpartial: () => { const id = ui.sheet.id; openSheet('partial', id); },
+  logall: () => { ui.sheet.logAll = true; drawSheet(); },
   billedit: () => { const id = ui.sheet.id; closeSheet(); A.edit({ dataset: { id } }); },
   billdel: () => {
     if (!guard()) return; const id = ui.sheet.id, prev = Store.docs.get('bill-' + id); if (!prev) return closeSheet();
@@ -1202,7 +1243,7 @@ const A = {
     const left = (cur.amount || 0) - e.amt;
     if (left <= (cur.paid || 0) && (cur.paid || 0) > 0) { render(); return toast('Sebagian sudah dibayar. Ubah nominalnya lewat tagihannya.'); }
     const keep = Object.assign({}, cur);
-    if (left <= 0) del(e.id); else { const nb = Object.assign({}, cur, { amount: left }); if (e.pd) { nb.due = e.pd; nb.dueDay = parseD(e.pd).getDate(); } put(e.id, nb); }
+    if (left <= 0) del(e.id); else { const nb = Object.assign({}, cur, { amount: left }); if (e.it && nb.items) nb.items = nb.items.filter(x => x.t !== e.it); logPush(nb, 'undo', e.amt); if (e.pd) { nb.due = e.pd; nb.dueDay = parseD(e.pd).getDate(); } put(e.id, nb); }
     derive(); render(); toast('Dibatalkan.', 'Urungkan', () => { put(e.id, keep); derive(); render(); });
   },
   lk: t => lockKey(t.dataset.k),
@@ -1259,6 +1300,7 @@ const A = {
     if (!guard()) return;
     const prev = Object.assign({}, Store.docs.get('bill-' + b.id)), nb = Object.assign({}, prev, { paid: (b.paid || 0) + n });
     if (byOther) nb.paidOther = (b.paidOther || 0) + n;
+    logPush(nb, 'part', n, byOther ? { by: personOf(b.personId).name } : null);
     put('bill-' + b.id, nb); derive(); render();
     toast('Tercatat ' + rp(n) + (byOther ? ' (dibayar ' + personOf(b.personId).name + ')' : '') + '. Sisa ' + rp(b.amount - nb.paid) + '.', 'Urungkan', () => { put('bill-' + b.id, prev); derive(); render(); });
   },
@@ -1303,15 +1345,18 @@ const A = {
     const ty = S.settings.types, inst = ty.find(x => x.inst), mon = ty.find(x => !x.inst) || ty[0], rule = APP_RULES[q.appId] || {}, note = (q.note || '').trim();
     let undo;
     if (p.kind === 'sekali' && p.merge) {
-      const c = p.merge, prev = Object.assign({}, Store.docs.get('bill-' + c.id)), nb = Object.assign({}, prev, { amount: prev.amount + p.amt });
+      const c = p.merge, prev = Object.assign({}, Store.docs.get('bill-' + c.id)), nb = Object.assign({}, prev, { amount: prev.amount + p.amt }), it = Date.now();
+      nb.items = (prev.items || []).concat(qParts(q).map(a => ({ t: it, n: note, amt: a }))); logPush(nb, 'add', p.amt, note ? { n: note } : null);
       if (rule.oneoff && p.due < prev.due) { nb.due = p.due; nb.dueDay = parseD(p.due).getDate(); }
-      put('bill-' + c.id, nb); undo = () => put('bill-' + c.id, prev); recAdd({ id: 'bill-' + c.id, mode: 'add', amt: p.amt, pd: prev.due, label: appOf(q.appId).name + who0(q) + ' +' + rp(p.amt) });
+      put('bill-' + c.id, nb); undo = () => put('bill-' + c.id, prev); recAdd({ id: 'bill-' + c.id, mode: 'add', amt: p.amt, pd: prev.due, it, label: appOf(q.appId).name + who0(q) + ' +' + rp(p.amt) });
     } else {
       const id = uid(), base = { kind: 'bill', id, appId: q.appId, personId: q.personId, due: p.due, dueDay: parseD(p.due).getDate(), paid: 0, reimbursed: false, created: Date.now() };
       let b;
       if (p.kind === 'cicil') b = Object.assign(base, { typeId: inst ? inst.id : mon.id, amount: p.per, inst: 1, instTotal: 3, estimated: p.rate != null, note }, p.base ? { base: p.base } : {});
       else if (p.kind === 'sekali') b = Object.assign(base, rule.oneoff && inst ? { typeId: inst.id, inst: 1, instTotal: 1 } : { typeId: mon.id, inst: 0, instTotal: 0 }, { amount: p.amt, estimated: false, lump: true, note: note || qLabel(q) });
       else b = Object.assign(base, { typeId: mon.id, amount: p.amt, inst: 0, instTotal: 0, estimated: false, note });
+      if (p.kind !== 'cicil') b.items = qParts(q).map(a => ({ t: b.created, n: note, amt: a }));
+      logPush(b, 'new', b.amount, note ? { n: note } : null);
       put('bill-' + id, b); undo = () => del('bill-' + id); recAdd({ id: 'bill-' + id, mode: 'new', amt: b.amount, label: appOf(q.appId).name + who0(q) + ' ' + rp(b.amount) + (p.kind === 'cicil' ? ' x3' : '') });
     }
     try { localStorage.setItem('nyicil-lastapp', q.appId); } catch (e) {}
@@ -1329,7 +1374,8 @@ const A = {
     if (d.err) { const e = $('#ferr'); if (e) e.textContent = d.err; return; }
     if (!guard()) return;
     const old = ui.editing ? S.bills.find(x => x.id === ui.editing) : null, id = old ? old.id : uid();
-    put('bill-' + id, Object.assign({ kind: 'bill', id, appId: d.appId, typeId: d.typeId, personId: d.personId, amount, due: d.due, dueDay: parseD(d.due).getDate(), inst: t.inst ? d.inst : 0, instTotal: t.inst ? d.instTotal : 0, paid: old ? Math.min(old.paid || 0, amount) : 0, estimated: false, reimbursed: old ? !!old.reimbursed : false, note: (d.note || '').trim(), created: old ? old.created : Date.now() }, old && old.base ? { base: old.base } : {}, old && old.lump ? { lump: true } : {}));
+    put('bill-' + id, Object.assign({ kind: 'bill', id, appId: d.appId, typeId: d.typeId, personId: d.personId, amount, due: d.due, dueDay: parseD(d.due).getDate(), inst: t.inst ? d.inst : 0, instTotal: t.inst ? d.instTotal : 0, paid: old ? Math.min(old.paid || 0, amount) : 0, estimated: false, reimbursed: old ? !!old.reimbursed : false, note: (d.note || '').trim(), created: old ? old.created : Date.now() }, old && old.base ? { base: old.base } : {}, old && old.lump ? { lump: true } : {}, old && old.items ? { items: old.items } : {}, old && old.log ? { log: old.log } : {}));
+    { const nd = Store.docs.get('bill-' + id), ch = []; if (!old) logPush(nd, 'new', amount, nd.note ? { n: nd.note } : null); else { if (old.amount !== amount) ch.push(rp(old.amount) + ' jadi ' + rp(amount)); if (old.due !== nd.due) ch.push('jatuh tempo ' + shortD(old.due) + ' jadi ' + shortD(nd.due)); if (old.personId !== nd.personId) ch.push('punya ' + personOf(nd.personId).name); if (old.appId !== nd.appId) ch.push('pindah ke ' + appOf(nd.appId).name); if ((old.note || '') !== (nd.note || '')) ch.push('catatan'); if (ch.length) logPush(nd, 'edit', 0, { x: ch.join(', ') }); } put('bill-' + id, nd); }
     if (old && old.base && old.instTotal > 0 && amount !== old.amount) { const r = Math.round((amount * old.instTotal / old.base - 1) * 10000) / 10000; if (r > 0 && r < 1) { S.settings.rates = Object.assign({}, S.settings.rates, { [old.appId + '|' + old.instTotal]: r }); saveSettings(); } }
     derive(); ui.editing = null;
     if (more) { ui.draft = Object.assign(newDraft(), { appId: d.appId, typeId: d.typeId, due: d.due, dueAuto: d.dueAuto, personId: d.personId, inst: 1, instTotal: d.instTotal }); render(); window.scrollTo(0, 0); toast('Tersimpan. Isi tagihan berikutnya.'); return; }
