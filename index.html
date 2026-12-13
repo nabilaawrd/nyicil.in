@@ -94,6 +94,16 @@ h1.t2{font-family:'Bricolage Grotesque',sans-serif;font-size:27px;font-weight:80
 .plus{width:60px;height:60px;margin-top:-30px;border-radius:50%;background:var(--ink);border:5px solid var(--bg);display:flex;align-items:center;justify-content:center}
 #sheetwrap{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:rgba(27,20,100,.45)}
 #sheetwrap[hidden]{display:none}
+#lock{position:fixed;inset:0;z-index:300;background:#1B1464;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px}
+#lock[hidden]{display:none}
+#lock .lkdots{display:flex;gap:16px;height:18px}
+#lock .lkdots i{width:16px;height:16px;border-radius:50%;border:2px solid #C8F547;display:block}
+#lock .lkdots i.on{background:#C8F547}
+#lock .lkpad{display:grid;grid-template-columns:repeat(3,76px);gap:14px}
+#lock .lkpad button{height:76px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:28px;font-weight:500}
+#lock .lkpad button.nb{background:none}
+#lock .lkerr{min-height:20px;color:#FFB3C7;font-size:14px}
+#lock .lklnk{background:none;border:0;color:#CFCBF7;font-size:14px;text-decoration:underline;padding:10px}
 #sheet{width:100%;max-width:430px;max-height:92dvh;overflow:auto;background:#fff;border-radius:28px 28px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px}
 #toast{position:fixed;left:0;right:0;bottom:calc(104px + env(safe-area-inset-bottom));z-index:50;display:flex;justify-content:center;pointer-events:none;padding:0 20px}
 #toast>div{pointer-events:auto;background:var(--ink);color:#fff;border-radius:16px;padding:6px 8px 6px 16px;font-size:14px;display:flex;align-items:center;gap:8px;max-width:390px;min-height:44px}
@@ -517,6 +527,9 @@ function vTagihan() {
   if (S.bills.length === 0) {
     return h + '<div class="empty"><div style="width:64px;height:64px">' + LOGO.replace('width="36" height="36"', 'width="64" height="64"') + '</div><div class="disp" style="font-size:20px">Belum ada tagihan</div><div class="sub" style="max-width:260px;line-height:1.45">Catat tagihan dari SPayLater, SeaBank, Kredivo dan lainnya supaya jatuh temponya tidak terlewat.</div><button class="btn lime full" data-act="go" data-r="tambah">Tambah tagihan pertama</button></div>';
   }
+  h += bqBox();
+  const bq = (ui.bq || '').trim();
+  if (bq) return h + '<div class="pg" style="gap:12px;padding-top:12px">' + bqResults(bq) + '</div>';
   const open = d.mine.filter(o => remaining(o) > 0), nearest = open[0];
   let sub = d.mine.length ? d.mine.length + ' tagihan' : 'Tidak ada tagihanmu di bulan ini';
   if (isCur && nearest) sub += ' · terdekat ' + shortD(nearest.due) + ' (' + dueChip(nearest).t + ')';
@@ -533,6 +546,7 @@ function vTagihan() {
       h += '<button class="ban" data-act="siapkan" style="background:' + col[0] + ';color:' + col[1] + '"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span style="flex:1"><b>Siapkan ' + rp(pc.first.amt) + ' sebelum ' + esc(shortD(pc.first.due)) + '.</b>' + (pc.tiers.length > 1 ? ' Lalu ' + rp(pc.total - pc.first.amt) + ' sebelum ' + esc(shortD(pc.last)) + '.' : '') + esc(st) + '</span>' + CHEVR + '</button>';
     }
   }
+  if (isCur && bkDue()) h += '<button class="ban" data-act="backup" style="background:#fff;color:var(--ink)"><span>Sudah lebih dari sebulan datamu belum dicadangkan. Ketuk untuk simpan salinannya.</span></button>';
   if (isCur) {
     const sr = sisaRows(false), st2 = sr.reduce((a, r) => a + r.left, 0);
     if (sr.length) h += '<button class="ban" data-act="go" data-r="sisa" style="background:#fff;color:var(--ink)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg><span style="flex:1"><b>Sisa cicilan ' + rp(st2) + '.</b> Bebas ' + esc(monYear(sr[sr.length - 1].end)) + '.</span>' + CHEVR + '</button>';
@@ -686,6 +700,7 @@ function qLump(q, due) {
   const rule = APP_RULES[q.appId] || {};
   return S.bills.find(b => b.lump && b.appId === q.appId && b.personId === q.personId && remaining(b) > 0 && (rule.oneoff || b.due === due)) || null;
 }
+const who0 = q => isMe(q.personId) ? '' : ' (' + personOf(q.personId).name + ')';
 function qPlan(q) {
   const amt = qSum(q.amount), due = qDue(q), app = appOf(q.appId), who = isMe(q.personId) ? '' : ' (' + esc(personOf(q.personId).name) + ')';
   const p = { amt, due, kind: q.kind, merge: null, rate: null, per: 0, base: 0, text: '' };
@@ -700,6 +715,70 @@ function qPlan(q) {
   } else p.text = 'Tagihan baru' + who + ' ' + rp(amt) + ', jatuh tempo ' + esc(shortD(due)) + '.';
   if (String(q.amount || '').indexOf('+') > -1 && amt) p.text = 'Jumlah: <b>' + rp(amt) + '</b>. ' + p.text;
   return p;
+}
+
+/* ===== daftar baru ditambah ===== */
+const REC_KEY = 'nyicil-recent';
+function recLoad() { try { return (JSON.parse(localStorage.getItem(REC_KEY) || '[]') || []).filter(x => x && Date.now() - x.t < 7 * 864e5); } catch (e) { return []; } }
+function recSave(a) { try { localStorage.setItem(REC_KEY, JSON.stringify(a.slice(0, 6))); } catch (e) {} }
+function recAdd(r) { const a = recLoad(); a.unshift(Object.assign({ t: Date.now() }, r)); recSave(a); }
+function recHTML() {
+  const a = recLoad().slice(0, 5); if (!a.length) return '';
+  return '<div class="card sect"><div class="sectt">Baru ditambah</div>' + a.map((e, i) => '<div class="row g8" style="justify-content:space-between;min-height:44px;font-size:14px"><span style="flex:1;min-width:0"><b>' + esc(e.label) + '</b><span class="sub" style="display:block;font-size:12px">' + esc(new Date(e.t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(/\./g, ':')) + (e.mode === 'add' ? ' · digabung' : ' · baru') + '</span></span><button class="btn alt" data-act="recundo" data-id="' + i + '" style="height:40px;border:0;color:var(--pillink)">Batalkan</button></div>').join('') + '</div>';
+}
+/* ===== cari tagihan ===== */
+function bqMatch(b, q) {
+  const hay = (appOf(b.appId).name + ' ' + personOf(b.personId).name + ' ' + (b.note || '') + ' ' + billLabel(b) + ' ' + b.amount + ' ' + rp(b.amount) + ' ' + shortD(b.due)).toLowerCase().replace(/\./g, '');
+  return q.toLowerCase().replace(/\./g, '').split(/\s+/).filter(Boolean).every(t => hay.indexOf(t) > -1);
+}
+function bqBox() {
+  const q = ui.bq || '';
+  return '<div class="pg" style="padding-top:0;padding-bottom:0"><div class="row g8" style="position:relative"><input id="b-q" class="inp" type="search" inputmode="search" enterkeyhint="search" placeholder="Cari tagihan: Iky, SPayLater, 70000" autocomplete="off" data-bind="bq" aria-label="Cari tagihan" value="' + esc(q) + '">' + (q ? '<button data-act="bqclear" aria-label="Hapus pencarian" style="position:absolute;right:6px;top:6px;width:40px;height:40px;border:0;border-radius:50%;background:var(--pill);font-size:18px">×</button>' : '') + '</div></div>';
+}
+function bqResults(q) {
+  const r = S.bills.filter(b => bqMatch(b, q)).sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
+  if (!r.length) return '<div class="card sub" style="text-align:center">Tidak ketemu. Coba kata lain, misalnya nama aplikasi atau orangnya.</div>';
+  return '<div class="sub">' + r.length + ' tagihan ketemu</div>' + r.slice(0, 40).map(b => billCard(b)).join('');
+}
+/* ===== cadangan ===== */
+const BK_KEY = 'nyicil-lastbackup', BK_SINCE = 'nyicil-bk-since';
+function bkInit() { try { if (!localStorage.getItem(BK_SINCE)) localStorage.setItem(BK_SINCE, String(Date.now())); } catch (e) {} }
+function bkLast() { try { return +localStorage.getItem(BK_KEY) || 0; } catch (e) { return 0; } }
+function bkDue() { let since = 0; try { since = +localStorage.getItem(BK_SINCE) || 0; } catch (e) {} const ref = Math.max(bkLast(), since); return ref > 0 && Date.now() - ref > 30 * 864e5 && S.bills.length > 0; }
+function bkLabel() { const t = bkLast(); return t ? 'Cadangan terakhir: ' + new Date(t).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) + '.' : 'Belum pernah dicadangkan di HP ini.'; }
+/* ===== kunci PIN ===== */
+const PINK = 'nyicil-pin', LK = { v: '', err: '', bad: 0, ask: false };
+async function pinHash(p) {
+  const raw = 'nyicil:' + p;
+  try { if (window.crypto && crypto.subtle) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)); return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join(''); } } catch (e) {}
+  let h = 5381; for (let i = 0; i < raw.length; i++) h = ((h << 5) + h + raw.charCodeAt(i)) | 0; return 'x' + (h >>> 0).toString(16);
+}
+function pinGet() { try { return localStorage.getItem(PINK) || ''; } catch (e) { return ''; } }
+function lockDraw() {
+  const el = $('#lock'); if (!el || el.hidden) return;
+  el.innerHTML = '<div style="width:56px;height:56px">' + LOGO.replace('width="36" height="36"', 'width="56" height="56"') + '</div><div class="disp" style="font-size:22px">Masukkan PIN</div><div class="lkdots" aria-label="' + LK.v.length + ' dari 4 angka">' + [0, 1, 2, 3].map(i => '<i class="' + (i < LK.v.length ? 'on' : '') + '"></i>').join('') + '</div><div class="lkerr" role="alert">' + esc(LK.err) + '</div><div class="lkpad">' + ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(k => '<button data-act="lk" data-k="' + k + '" aria-label="' + k + '">' + k + '</button>').join('') + '<button class="nb" disabled aria-hidden="true"></button><button data-act="lk" data-k="0" aria-label="0">0</button><button class="nb" data-act="lk" data-k="del" aria-label="Hapus angka terakhir">⌫</button></div><button class="lklnk" data-act="lkforgot">' + (LK.ask ? 'Yakin? Ketuk lagi untuk keluar akun dan hapus PIN' : 'Lupa PIN') + '</button>';
+}
+function lockShow() {
+  if (!pinGet() || Store.mode === 'login' || Store.mode === 'recover') return;
+  let el = $('#lock'); if (!el) { el = document.createElement('div'); el.id = 'lock'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el); }
+  LK.v = ''; LK.err = ''; LK.ask = false; el.hidden = false; lockDraw();
+}
+async function lockKey(k) {
+  if (LK.busy) return; LK.ask = false;
+  if (k === 'del') LK.v = LK.v.slice(0, -1); else if (LK.v.length < 4) LK.v += k;
+  LK.err = ''; lockDraw();
+  if (LK.v.length === 4) {
+    LK.busy = true; const h = await pinHash(LK.v); LK.busy = false;
+    if (h === pinGet()) { LK.bad = 0; LK.v = ''; const el = $('#lock'); if (el) { el.hidden = true; el.innerHTML = ''; } return; }
+    LK.bad++; LK.v = ''; LK.err = LK.bad >= 5 ? 'PIN salah. Kalau lupa, pakai Lupa PIN di bawah.' : 'PIN salah, coba lagi.'; lockDraw();
+  }
+}
+let hidAt = 0;
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') hidAt = Date.now(); else if (pinGet() && hidAt && Date.now() - hidAt > 60000) lockShow(); });
+function pinCard() {
+  if (Store.mode !== 'sb') return '';
+  const on = !!pinGet();
+  return '<div class="card sect"><div class="sectt">Kunci PIN</div><div class="sub" style="font-size:13px;line-height:1.45">' + (on ? 'PIN aktif. Nyicil.in minta PIN setiap dibuka dan setelah ditinggal lebih dari satu menit.' : 'Pasang PIN 4 angka supaya tagihanmu aman kalau HP dipinjam. PIN hanya tersimpan di HP ini.') + '</div><div class="row g8" style="flex-wrap:wrap">' + (on ? '<button class="btn alt" data-act="sheet" data-s="pin" data-id="set">Ganti PIN</button><button class="btn danger" data-act="sheet" data-s="pin" data-id="off">Matikan PIN</button>' : '<button class="btn alt" data-act="sheet" data-s="pin" data-id="set">Pasang PIN</button>') + '</div></div>';
 }
 const qToggle = quick => '<div class="seg" style="margin:2px 0 0;grid-template-columns:1fr 1fr"><button class="' + (quick ? 'on' : '') + '" data-act="qmode" data-id="quick">Cepat</button><button class="' + (!quick ? 'on' : '') + '" data-act="qmode" data-id="full">Lengkap</button></div>';
 function vQuick() {
@@ -718,6 +797,7 @@ function vQuick() {
   if (q.dateOpen) h += '<div class="field"><label for="q-due">Jatuh tempo</label><input id="q-due" class="inp" type="date" data-bind="qdue" value="' + esc(qDue(q)) + '"></div>';
   h += '<div id="qerr" class="err" role="alert">' + esc(q.err) + '</div>';
   h += '<button class="btn full ink-lime" data-act="qsave">Simpan</button><button class="btn alt full" data-act="qmore" style="height:48px">Simpan dan tambah lagi</button>';
+  h += recHTML();
   return h + '</div>';
 }
 
@@ -862,7 +942,8 @@ function vKelola() {
     '<div class="sub" style="font-size:12px;line-height:1.45">Pengingat ikut masuk saat kamu mengekspor ke Kalender. Mau bunyi di Pengingat iPhone? Minta Claude lewat chat.</div>' +
     (dl ? '<button class="btn alt" data-act="ics" style="align-self:flex-start">Ekspor ke Kalender (.ics)</button>' : '') + '</div>';
   h += pushCard();
-  h += '<div class="card sect"><div class="sectt">Data</div><div class="sub" style="font-size:13px;line-height:1.45">' + (Store.mode === 'sb' ? 'Data tersimpan di akun ' + esc(SB.s && SB.s.email || '') + ' dan tersinkron di semua perangkat yang masuk.' : Store.mode === 'cloud' ? 'Data tersimpan di akun Claude-mu dan hanya bisa kamu lihat.' : 'Data tersimpan di browser ini saja.') + '</div><div class="row g8" style="flex-wrap:wrap">' + (dl ? '<button class="btn alt" data-act="backup">Unduh cadangan (.json)</button>' : '') + '<button class="btn alt" data-act="sheet" data-s="import">Impor data</button>' + (Store.mode === 'sb' ? '<button class="btn danger" data-act="logout">Keluar</button>' : '') + '</div></div>';
+  h += pinCard();
+  h += '<div class="card sect"><div class="sectt">Data</div><div class="sub" style="font-size:13px;line-height:1.45">' + (Store.mode === 'sb' ? 'Data tersimpan di akun ' + esc(SB.s && SB.s.email || '') + ' dan tersinkron di semua perangkat yang masuk.' : Store.mode === 'cloud' ? 'Data tersimpan di akun Claude-mu dan hanya bisa kamu lihat.' : 'Data tersimpan di browser ini saja.') + '</div><div class="sub" style="font-size:12px">' + esc(bkLabel()) + '</div><div class="row g8" style="flex-wrap:wrap">' + (dl ? '<button class="btn alt" data-act="backup">Cadangkan data</button>' : '') + '<button class="btn alt" data-act="sheet" data-s="import">Impor data</button>' + (Store.mode === 'sb' ? '<button class="btn danger" data-act="logout">Keluar</button>' : '') + '</div></div>';
   return h + '</div>';
 }
 const remLabel = d => d === 0 ? 'Di hari jatuh tempo' : d + ' hari sebelum';
@@ -877,6 +958,7 @@ function openSheet(type, id) {
   if (type === 'partial') { const b = S.bills.find(x => x.id === id); d.amount = ''; d.left = b ? remaining(b) : 0; d.payer = 'me'; }
   if (type === 'bill') d.payer = 'me';
   if (type === 'import') d.text = '';
+  if (type === 'pin') { d.p0 = ''; d.p1 = ''; d.p2 = ''; }
   if (type === 'alloc') { d.gaji = ui.allocGaji || 0; d.groups = allocGroups(); d.alloc = {}; d.alloc = allocSuggest(d); }
   if (type === 'inc') { d.amount = ''; d.date = todayISO(); }
   if (type === 'spd') { d.amount = ''; d.note = ''; d.date = todayISO(); }
@@ -928,6 +1010,9 @@ function drawSheet() {
     h = sheetHead(d.id ? 'Ubah jenis' : 'Tambah jenis') + '<div class="field"><label for="sh-name">Nama jenis</label><input id="sh-name" class="inp" data-bind="shname" maxlength="30" value="' + esc(d.name) + '" placeholder="Contoh: Pinjaman harian"></div>' +
       '<div class="field"><span class="lbl">Cara hitung</span><div class="seg"><button class="' + (!d.inst ? 'on' : '') + '" data-act="shinst" data-v="0">Berulang tiap bulan</button><button class="' + (d.inst ? 'on' : '') + '" data-act="shinst" data-v="1">Cicilan x dari y</button></div><div class="sub" style="font-size:12px;line-height:1.4">Cicilan x dari y berhenti sendiri setelah cicilan terakhir dilunasi.</div></div>' + err +
       '<button class="btn full ink-lime" data-act="savetype">Simpan</button>' + (d.id ? '<button class="btn danger" data-act="deltype" style="height:48px">Hapus jenis</button>' : '');
+  } else if (d.type === 'pin') {
+    const cur = !!pinGet(), off = d.id === 'off', fld = (id, bind, lbl, val) => '<div class="field"><label for="' + id + '">' + lbl + '</label><input id="' + id + '" class="inp" type="password" inputmode="numeric" maxlength="4" autocomplete="off" data-bind="' + bind + '" value="' + esc(val) + '"></div>';
+    h = sheetHead(off ? 'Matikan PIN' : cur ? 'Ganti PIN' : 'Pasang PIN') + (cur ? fld('sh-p0', 'shp0', 'PIN yang sekarang', d.p0) : '') + (off ? '' : fld('sh-p1', 'shp1', 'PIN baru (4 angka)', d.p1) + fld('sh-p2', 'shp2', 'Ulangi PIN baru', d.p2)) + err + '<button class="btn full ink-lime" data-act="dopin">' + (off ? 'Matikan PIN' : 'Simpan PIN') + '</button>';
   } else if (d.type === 'rem') {
     h = sheetHead(d.id ? 'Ubah pengingat' : 'Tambah pengingat') + '<div class="field"><label for="sh-days">Berapa hari sebelum jatuh tempo?</label><input id="sh-days" class="inp" inputmode="numeric" data-bind="shdays" value="' + esc(d.days) + '"><div class="sub" style="font-size:12px">Isi 0 untuk pengingat di hari jatuh tempo.</div></div>' + err +
       '<button class="btn full ink-lime" data-act="saverem">Simpan</button>' + (d.id ? '<button class="btn danger" data-act="delrem" style="height:48px">Hapus pengingat</button>' : '');
@@ -949,7 +1034,7 @@ function drawSheet() {
       (b.paid > 0 ? '<div class="sub" style="line-height:1.4">Sudah dibayar ' + rp(b.paid) + ' dari ' + rp(b.amount) + (parts.length ? '. Dibayar oleh ' + parts.join(', ') + '.' : '') + '</div>' : '') +
       (other ? payerSeg(d, p, 'Siapa yang bayar ke ' + app.name + '?', 'Aku dulu, nanti diganti', p.name + ' bayar langsung') : '') +
       '<button class="btn full ink-lime" data-act="billpay">' + (direct ? 'Tandai lunas dan sudah diganti' : 'Tandai lunas') + '</button>' +
-      '<div class="row" style="justify-content:center;flex-wrap:wrap;gap:4px"><button class="lnk" data-act="billpartial">Bayar sebagian</button><button class="lnk" data-act="billedit">Ubah tagihan</button>' + (ui.dlAvail ? '<button class="lnk" data-act="billics">Ingatkan di kalender</button>' : '') + '</div>';
+      '<div class="row g8"><button class="btn alt" data-act="billpartial" style="flex:1;height:46px;padding:0 8px">Bayar sebagian</button><button class="btn alt" data-act="billedit" style="flex:1;height:46px;padding:0 8px">Ubah</button><button class="btn danger" data-act="billdel" style="flex:1;height:46px;padding:0 8px">Hapus</button></div><div class="row" style="justify-content:center;flex-wrap:wrap;gap:4px">' + (ui.dlAvail ? '<button class="lnk" data-act="billics">Ingatkan di kalender</button>' : '') + '</div>';
   } else if (d.type === 'import') {
     h = sheetHead('Impor data') + '<div class="sub" style="line-height:1.4">Tempel kode impor dari Claude atau file cadangan (.json) di sini. Catatan yang sama akan diperbarui, yang lain tidak dihapus.</div><label class="btn alt" style="position:relative;cursor:pointer;align-self:flex-start">Pilih file cadangan<input class="vh" type="file" accept=".json,application/json,text/plain" data-act="impfile"></label><textarea id="sh-imp" class="inp ta" data-bind="shimp" aria-label="Kode impor" style="font-family:monospace;font-size:12px;min-height:160px">' + esc(d.text) + '</textarea>' + err + '<button class="btn full ink-lime" data-act="doimport">Impor</button>';
   } else if (d.type === 'alloc') {
@@ -1101,6 +1186,42 @@ const A = {
   sisaview: t => { ui.sisaAll = t.dataset.v === 'all'; render(); },
   billpartial: () => { const id = ui.sheet.id; openSheet('partial', id); },
   billedit: () => { const id = ui.sheet.id; closeSheet(); A.edit({ dataset: { id } }); },
+  billdel: () => {
+    if (!guard()) return; const id = ui.sheet.id, prev = Store.docs.get('bill-' + id); if (!prev) return closeSheet();
+    const keep = Object.assign({}, prev); closeSheet(); del('bill-' + id); derive(); render();
+    toast('Tagihan dihapus.', 'Urungkan', () => { put('bill-' + id, keep); derive(); render(); });
+  },
+  recundo: t => {
+    if (!guard()) return; const a = recLoad(), i = +t.dataset.id, e = a[i]; if (!e) return render();
+    const cur = Store.docs.get(e.id); a.splice(i, 1); recSave(a);
+    if (!cur) { render(); return toast('Tagihannya sudah tidak ada.'); }
+    if (e.mode === 'new') {
+      if ((cur.paid || 0) > 0) { render(); return toast('Sudah ada pembayaran. Hapus lewat tagihannya.'); }
+      const keep = Object.assign({}, cur); del(e.id); derive(); render(); return toast('Dibatalkan.', 'Urungkan', () => { put(e.id, keep); derive(); render(); });
+    }
+    const left = (cur.amount || 0) - e.amt;
+    if (left <= (cur.paid || 0) && (cur.paid || 0) > 0) { render(); return toast('Sebagian sudah dibayar. Ubah nominalnya lewat tagihannya.'); }
+    const keep = Object.assign({}, cur);
+    if (left <= 0) del(e.id); else { const nb = Object.assign({}, cur, { amount: left }); if (e.pd) { nb.due = e.pd; nb.dueDay = parseD(e.pd).getDate(); } put(e.id, nb); }
+    derive(); render(); toast('Dibatalkan.', 'Urungkan', () => { put(e.id, keep); derive(); render(); });
+  },
+  lk: t => lockKey(t.dataset.k),
+  lkforgot: () => {
+    if (!LK.ask) { LK.ask = true; return lockDraw(); }
+    try { localStorage.removeItem(PINK); } catch (e) {}
+    const el = $('#lock'); if (el) { el.hidden = true; el.innerHTML = ''; } LK.ask = false; A.logout();
+  },
+  bqclear: () => { ui.bq = ''; ui.bqFocus = true; render(); },
+  dopin: async () => {
+    const d = ui.sheet, cur = pinGet(); d.err = '';
+    if (cur && (d.p0 || '').length !== 4) { d.err = 'Isi PIN yang sekarang.'; return drawSheet(); }
+    if (cur && (await pinHash(d.p0)) !== cur) { d.err = 'PIN yang sekarang salah.'; return drawSheet(); }
+    if (d.id === 'off') { try { localStorage.removeItem(PINK); } catch (e) {} closeSheet(); render(); return toast('PIN dimatikan.'); }
+    if ((d.p1 || '').length !== 4) { d.err = 'PIN baru harus 4 angka.'; return drawSheet(); }
+    if (d.p1 !== d.p2) { d.err = 'Dua PIN-nya belum sama.'; return drawSheet(); }
+    try { localStorage.setItem(PINK, await pinHash(d.p1)); } catch (e) { d.err = 'Tidak bisa menyimpan PIN di browser ini.'; return drawSheet(); }
+    closeSheet(); render(); toast('PIN dipasang.');
+  },
   billreimb: () => { const id = ui.sheet.id; closeSheet(); A.reimb({ dataset: { src: 'bill', id } }); },
   dtab: t => { ui.duitTab = t.dataset.id; render(); },
   siapkan: () => { ui.duitTab = 'siapkan'; go('duit'); },
@@ -1184,14 +1305,14 @@ const A = {
     if (p.kind === 'sekali' && p.merge) {
       const c = p.merge, prev = Object.assign({}, Store.docs.get('bill-' + c.id)), nb = Object.assign({}, prev, { amount: prev.amount + p.amt });
       if (rule.oneoff && p.due < prev.due) { nb.due = p.due; nb.dueDay = parseD(p.due).getDate(); }
-      put('bill-' + c.id, nb); undo = () => put('bill-' + c.id, prev);
+      put('bill-' + c.id, nb); undo = () => put('bill-' + c.id, prev); recAdd({ id: 'bill-' + c.id, mode: 'add', amt: p.amt, pd: prev.due, label: appOf(q.appId).name + who0(q) + ' +' + rp(p.amt) });
     } else {
       const id = uid(), base = { kind: 'bill', id, appId: q.appId, personId: q.personId, due: p.due, dueDay: parseD(p.due).getDate(), paid: 0, reimbursed: false, created: Date.now() };
       let b;
       if (p.kind === 'cicil') b = Object.assign(base, { typeId: inst ? inst.id : mon.id, amount: p.per, inst: 1, instTotal: 3, estimated: p.rate != null, note }, p.base ? { base: p.base } : {});
       else if (p.kind === 'sekali') b = Object.assign(base, rule.oneoff && inst ? { typeId: inst.id, inst: 1, instTotal: 1 } : { typeId: mon.id, inst: 0, instTotal: 0 }, { amount: p.amt, estimated: false, lump: true, note: note || qLabel(q) });
       else b = Object.assign(base, { typeId: mon.id, amount: p.amt, inst: 0, instTotal: 0, estimated: false, note });
-      put('bill-' + id, b); undo = () => del('bill-' + id);
+      put('bill-' + id, b); undo = () => del('bill-' + id); recAdd({ id: 'bill-' + id, mode: 'new', amt: b.amount, label: appOf(q.appId).name + who0(q) + ' ' + rp(b.amount) + (p.kind === 'cicil' ? ' x3' : '') });
     }
     try { localStorage.setItem('nyicil-lastapp', q.appId); } catch (e) {}
     derive();
@@ -1282,9 +1403,16 @@ const A = {
     try { await dl.save({ filename: 'nyicil-pengingat.ics', data: text }); toast('File kalender siap. Buka untuk menambahkannya.'); } catch (e) { if (!e || e.code !== 'declined') toast('Gagal menyimpan file.'); }
   },
   backup: async () => {
-    const dl = await getDownloads(); if (!dl) return toast('Unduhan tidak tersedia di sini.');
     const o = { app: 'nyicil.in', exportedAt: new Date().toISOString(), docs: Object.fromEntries(Store.docs), settings: S.settings, bills: S.bills, hist: S.hist, income: S.inc, jajan: S.spd };
-    try { await dl.save({ filename: 'nyicil-cadangan.json', data: JSON.stringify(o, null, 1) }); toast('Cadangan siap.'); } catch (e) { if (!e || e.code !== 'declined') toast('Gagal menyimpan file.'); }
+    const text = JSON.stringify(o, null, 1), mark = () => { try { localStorage.setItem(BK_KEY, String(Date.now())); } catch (e) {} render(); };
+    if (!(window.claude && window.claude.use)) {
+      try {
+        const f = new File([text], 'nyicil-cadangan-' + todayISO() + '.json', { type: 'application/json' });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Cadangan Nyicil.in' }); mark(); return toast('Cadangan siap. Simpan di Files atau kirim ke dirimu sendiri.'); }
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const dl = await getDownloads(); if (!dl) return toast('Unduhan tidak tersedia di sini.');
+    try { await dl.save({ filename: 'nyicil-cadangan.json', data: text }); mark(); toast('Cadangan siap.'); } catch (e) { if (!e || e.code !== 'declined') toast('Gagal menyimpan file.'); }
   }
 };
 document.addEventListener('click', e => {
@@ -1316,6 +1444,8 @@ document.addEventListener('input', e => {
   else if (b === 'crate') { ui.draft.crate = t.value; const e = $('#calcres'); if (e) e.innerHTML = calcText(ui.draft); }
   else if (b === 'shamt') ui.sheet.amount = fmtMoney();
   else if (b === 'shimp') ui.sheet.text = t.value;
+  else if (b === 'bq') { ui.bq = t.value; ui.bqFocus = true; render(); }
+  else if (b === 'shp0' || b === 'shp1' || b === 'shp2') { const v = t.value.replace(/\D/g, '').slice(0, 4); t.value = v; ui.sheet['p' + b.slice(3)] = v; }
   else if (b === 'lgem') (ui.login || (ui.login = {})).email = t.value;
   else if (b === 'lgpw') (ui.login || (ui.login = {})).pw = t.value;
   else if (b === 'lgnp') (ui.login || (ui.login = {})).np = t.value;
@@ -1412,13 +1542,16 @@ function render() {
   const a = document.activeElement, keep = a && a.id && ['f-amt', 'f-due'].includes(a.id) ? a.id : null;
   $('#view').innerHTML = v; $('#navin').innerHTML = navHTML();
   if (ui.route === 'tambah' && ui.q && ui.q.focus) { ui.q.focus = false; const fe = $('#q-amt'); if (fe) { try { fe.focus(); } catch (e) {} } }
+  if (ui.route === 'tagihan' && ui.bqFocus) { ui.bqFocus = false; const be = $('#b-q'); if (be) { try { be.focus(); const n = be.value.length; be.setSelectionRange(n, n); } catch (e) {} } }
   if (ui.sheet) drawSheet();
   document.title = 'Nyicil.in';
 }
 Store.onChange = () => { render(); };
 ui.route = routeFromHash();
 if (ui.route === 'tambah') ui.draft = null;
+bkInit();
 render();
+lockShow();
 initStore();
 if (window.NYICIL_CONFIG) pushInit();
 initCaps();
