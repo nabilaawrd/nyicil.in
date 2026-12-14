@@ -156,7 +156,7 @@ h1.t2{font-family:'Bricolage Grotesque',sans-serif;font-size:27px;font-weight:80
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <script src="config.js?v=20261208b"></script>
-<script>window.NYICIL_BUILD="1797196624";</script></head>
+<script>window.NYICIL_BUILD="1797232541";</script></head>
 <body>
 <div id="app"><div id="banner"></div><main id="view"></main></div>
 <nav id="nav"><div id="navin"></div></nav>
@@ -614,7 +614,7 @@ function groupCard(g, key) {
     });
     h += '</div>';
   }
-  if (open && realIds.length) h += '<button class="lunasbtn" data-act="payall" data-ids="' + realIds.map(esc).join(',') + '" style="align-self:flex-end">Lunas semua</button>';
+  if (open && realIds.length) h += '<div class="row g8" style="justify-content:flex-end"><button class="lunasbtn" data-act="gpart" data-ids="' + realIds.map(esc).join(',') + '">Bayar sebagian</button><button class="lunasbtn" data-act="payall" data-ids="' + realIds.map(esc).join(',') + '">Lunas semua</button></div>';
   return h + '</div>';
 }
 
@@ -743,6 +743,25 @@ function qPlan(q) {
 
 
 
+
+/* ===== bayar sebagian dari total gabungan ===== */
+function gOrder(ids) {
+  const bs = (ids || []).map(id => S.bills.find(x => x.id === id)).filter(b => b && remaining(b) > 0);
+  const rank = b => !isMe(b.personId) && b.reimbursed ? 0 : isMe(b.personId) ? 1 : 2;
+  return bs.map((b, i) => ({ b, i })).sort((x, y) => rank(x.b) - rank(y.b) || x.i - y.i).map(x => x.b);
+}
+function gSplit(ids, n) {
+  const out = []; let left = n;
+  gOrder(ids).forEach(b => { if (left <= 0) return; const r = remaining(b), take = Math.min(r, left); left -= take; out.push({ b, take, full: take >= r }); });
+  return { out, over: left };
+}
+function gPrev(d) {
+  const n = digits(d.amount), all = gOrder(d.ids), tot = all.reduce((a, b) => a + remaining(b), 0);
+  if (!n) return '<div class="sub" style="font-size:13px">Total gabungan ' + rp(tot) + '. Isi yang kamu bayar, nanti app membaginya.</div>';
+  const sp = gSplit(d.ids, n);
+  return '<div class="isi">' + sp.out.map(x => '<div class="ir"><span class="row g8" style="min-width:0">' + avatar(personOf(x.b.personId), 24) + '<span><b>' + esc(personOf(x.b.personId).name) + '</b><small>' + (x.full ? 'lunas' : 'sisa ' + rp(remaining(x.b) - x.take)) + '</small></span></span><span class="am">' + rp(x.take) + '</span></div>').join('') + '</div>' +
+    (sp.over > 0 ? '<div style="background:#FFE6D1;color:#8A3200;border-radius:12px;padding:10px 12px;font-size:13px">Lebih ' + rp(sp.over) + ' dari total. Yang dicatat cukup ' + rp(tot) + '.</div>' : '<div class="sub" style="font-size:12px">Urutan: yang sudah diganti orangnya, lalu punyamu, lalu talangan lain. Sisa total ' + rp(tot - n) + '.</div>');
+}
 /* ===== cek sebelum beli ===== */
 function cekCalc(d) {
   const per = digits(d.per), n = +d.n || 3, avg = avgInc(), monthInc = avg ? Math.round(avg * 4.33) : 0, cur = todayISO().slice(0, 7), start = shiftMonthKey(cur, 1);
@@ -1121,6 +1140,9 @@ function drawSheet() {
     h = sheetHead(d.id ? 'Ubah jenis' : 'Tambah jenis') + '<div class="field"><label for="sh-name">Nama jenis</label><input id="sh-name" class="inp" data-bind="shname" maxlength="30" value="' + esc(d.name) + '" placeholder="Contoh: Pinjaman harian"></div>' +
       '<div class="field"><span class="lbl">Cara hitung</span><div class="seg"><button class="' + (!d.inst ? 'on' : '') + '" data-act="shinst" data-v="0">Berulang tiap bulan</button><button class="' + (d.inst ? 'on' : '') + '" data-act="shinst" data-v="1">Cicilan x dari y</button></div><div class="sub" style="font-size:12px;line-height:1.4">Cicilan x dari y berhenti sendiri setelah cicilan terakhir dilunasi.</div></div>' + err +
       '<button class="btn full ink-lime" data-act="savetype">Simpan</button>' + (d.id ? '<button class="btn danger" data-act="deltype" style="height:48px">Hapus jenis</button>' : '');
+  } else if (d.type === 'gpart') {
+    const f = gOrder(d.ids || [])[0];
+    h = sheetHead('Bayar sebagian' + (f ? ' · ' + esc(appOf(f.appId).name) : '')) + '<div class="field"><label for="gp-amt">Yang kamu bayar</label><input id="gp-amt" class="inp" inputmode="numeric" placeholder="Rp0" autocomplete="off" data-bind="gpamt" value="' + esc(d.amount || '') + '" style="font-size:22px;font-weight:500"></div><div id="gpres" class="col g10">' + gPrev(d) + '</div>' + err + '<button class="btn full ink-lime" data-act="dogpart">Simpan</button>';
   } else if (d.type === 'cekbeli') {
     h = sheetHead('Cek dulu sebelum beli') + '<div class="field"><label for="ck-note">Mau beli apa? <span class="sub" style="font-weight:400">(boleh kosong)</span></label><input id="ck-note" class="inp" maxlength="40" data-bind="ceknote" value="' + esc(d.note) + '" placeholder="Contoh: HP Mama"></div>' +
       '<div class="field"><label for="ck-per">Cicilan per bulan</label><input id="ck-per" class="inp" inputmode="numeric" placeholder="Rp0" autocomplete="off" data-bind="cekper" value="' + esc(d.per) + '" style="font-size:22px;font-weight:500"></div>' +
@@ -1379,6 +1401,19 @@ const A = {
   },
   pay: t => payBill(t.dataset.id),
   payall: t => payMany(t.dataset.ids.split(',')),
+  gpart: t => { if (!guard()) return; openSheet('gpart', null); ui.sheet.ids = t.dataset.ids.split(','); ui.sheet.amount = ''; drawSheet(); setTimeout(() => { const i = $('#gp-amt'); if (i) try { i.focus(); } catch (e) {} }, 60); },
+  dogpart: () => {
+    const d = ui.sheet, n = digits(d.amount); if (n <= 0) { d.err = 'Isi nominalnya dulu.'; return drawSheet(); }
+    if (!guard()) return;
+    const sp = gSplit(d.ids, n), undo = [];
+    sp.out.forEach(x => {
+      if (x.full) { const r = doPay(x.b, false); undo.push(() => { put('bill-' + r.id, r.prev); del('hist-' + r.hid); }); }
+      else { const prev = Object.assign({}, Store.docs.get('bill-' + x.b.id)), nb = Object.assign({}, prev, { paid: (x.b.paid || 0) + x.take }); logPush(nb, 'part', x.take, { n: 'dari total gabungan' }); put('bill-' + x.b.id, nb); undo.push(() => put('bill-' + x.b.id, prev)); }
+    });
+    closeSheet(); derive(); render();
+    const nf = sp.out.filter(x => x.full).length, paid = n - Math.max(0, sp.over);
+    toast('Tercatat ' + rp(paid) + (nf ? ', ' + nf + ' tagihan lunas' : '') + '.', 'Urungkan', () => { undo.reverse().forEach(f => f()); derive(); render(); });
+  },
   partial: t => { if (guard()) openSheet('partial', t.dataset.id); },
   fillleft: () => { ui.sheet.amount = fmtNum(ui.sheet.left); const i = $('#sh-amt'); if (i) i.value = ui.sheet.amount; },
   dopartial: () => {
@@ -1581,6 +1616,7 @@ document.addEventListener('input', e => {
   else if (b === 'crate') { ui.draft.crate = t.value; const e = $('#calcres'); if (e) e.innerHTML = calcText(ui.draft); }
   else if (b === 'shamt') ui.sheet.amount = fmtMoney();
   else if (b === 'shimp') ui.sheet.text = t.value;
+  else if (b === 'gpamt') { ui.sheet.amount = fmtMoney(); const e = $('#gpres'); if (e) e.innerHTML = gPrev(ui.sheet); }
   else if (b === 'cekper') { ui.sheet.per = fmtMoney(); const e = $('#cekres'); if (e) e.innerHTML = cekHTML(ui.sheet); }
   else if (b === 'ceknote') ui.sheet.note = t.value;
   else if (b === 'focusx') { const n = digits(t.value); t.value = n ? fmtNum(n) : ''; const f = focusGet() || {}; f.extra = n; focusSet(f); const rows = sisaRows(false), r = rows.find(x => x.appId === f.appId) || rows.slice().sort((a, b) => a.left - b.left)[0]; if (r) { const e = $('#focusres'); if (e) { const tmp = document.createElement('div'); tmp.innerHTML = focusHTML(rows); const nr = tmp.querySelector('#focusres'); if (nr) e.innerHTML = nr.innerHTML; } } }
