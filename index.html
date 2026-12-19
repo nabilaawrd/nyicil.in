@@ -150,12 +150,12 @@ h1.t2{font-family:'Bricolage Grotesque',sans-serif;font-size:27px;font-weight:80
 .rowbtn{border:0;background:none;padding:0;text-align:left;width:100%}
 .sect2{display:flex;align-items:baseline;justify-content:space-between;padding:20px 20px 8px}
 .wal{display:flex;flex-direction:column;padding:0 20px}
-.wcard{position:relative;border-radius:26px;padding:16px 18px 36px;color:#fff;margin-top:-22px;overflow:hidden;box-shadow:0 -6px 16px rgba(27,20,100,.10);transition:transform .25s ease,opacity .25s ease,box-shadow .25s ease}
+.wcard{position:relative;border-radius:26px;padding:16px 18px 36px;color:#fff;margin-top:-22px;overflow:hidden;box-shadow:0 -6px 16px rgba(27,20,100,.10);transition:opacity .25s ease,box-shadow .25s ease;transform-origin:50% 0}
 .wcard:first-child{margin-top:0}.wcard:last-child{padding-bottom:18px}
 .wcard::after{content:'';position:absolute;right:-40px;top:-50px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.13);pointer-events:none}
 .wcard::before{content:'';position:absolute;right:46px;bottom:-74px;width:124px;height:124px;border-radius:50%;background:rgba(255,255,255,.08);pointer-events:none}
-.wcard.open{transform:translateY(-4px);box-shadow:0 14px 30px rgba(27,20,100,.25);padding-bottom:40px}.wcard.open:last-child{padding-bottom:18px}
-.wcard.out{transform:translateX(110%);opacity:0}
+.wcard.open{box-shadow:0 14px 30px rgba(27,20,100,.25);padding-bottom:40px}.wcard.open:last-child{padding-bottom:18px}
+.wcard.out{transform:translateX(110%)!important;opacity:0;transition:transform .25s ease,opacity .25s ease}
 .wcard.est{opacity:.82}
 .whead{display:flex;align-items:center;gap:12px;background:none;border:0;color:inherit;width:100%;text-align:left;padding:0;position:relative;z-index:1;min-height:48px;cursor:pointer}
 .wtl{width:40px;height:40px;border-radius:13px;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;flex:none;overflow:hidden}
@@ -193,7 +193,23 @@ h1.t2{font-family:'Bricolage Grotesque',sans-serif;font-size:27px;font-weight:80
 .fin{font-size:12.5px;color:#14633A;font-weight:700;display:flex;align-items:center;gap:5px}
 .tiles2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tbox{border:0;border-radius:20px;padding:14px;text-align:left;font-weight:800;font-size:14px;color:var(--ink);display:flex;flex-direction:column;gap:6px;min-height:92px}
-.monbtn{white-space:nowrap}.rpill{display:inline-flex;align-items:center;gap:6px;background:#fff;border:0;border-radius:14px;height:36px;padding:0 12px;font-size:13px;font-weight:700;color:var(--ink)}
+.monbtn{white-space:nowrap}
+.ibtn{width:44px;height:44px;border-radius:50%;background:#fff;border:0;display:flex;align-items:center;justify-content:center;color:var(--ink);flex:none}.ibtn.on{background:var(--ink);color:#C8F547}
+
+@keyframes wpulse{0%{transform:scale(1)}35%{transform:scale(1.035)}100%{transform:scale(1)}}.wcard.pulse{animation:wpulse .5s ease}
+.wcard{color:var(--ink);margin-top:10px;padding:12px 14px;box-shadow:none;border-radius:22px}.wcard:first-child{margin-top:0}.wcard:last-child{padding-bottom:12px}
+.wcard::before,.wcard::after{display:none}
+.wcard.open{padding-bottom:14px;box-shadow:0 8px 22px rgba(27,20,100,.12)}.wcard.open:last-child{padding-bottom:14px}
+.wtl{color:#fff;width:44px;height:44px;border-radius:14px;font-size:13px}
+.wsub{opacity:1}.wsub .wchip{display:inline-block;font-size:11.5px;font-weight:700;background:rgba(255,255,255,.8);border-radius:8px;padding:2px 8px}
+.wpill{background:rgba(255,255,255,.8)}
+.wnm{font-size:16px}.wam{font-size:16px}
+.wavs{margin:6px 0 0 56px}.wavs .avw{box-shadow:0 0 0 2px #fff}
+.wb1{background:#fff;color:var(--ink)}
+.hbar{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hchip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:14px;height:36px;padding:0 12px;font-size:14px;font-weight:700}
+.hic{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.14);border:0;color:#fff;display:flex;align-items:center;justify-content:center}.hic.on{background:#C8F547;color:var(--ink)}
+button.tnode{background:none;border:0;color:inherit;padding:0;cursor:pointer;font:inherit}.rpill{display:inline-flex;align-items:center;gap:6px;background:#fff;border:0;border-radius:14px;height:36px;padding:0 12px;font-size:13px;font-weight:700;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -205,7 +221,7 @@ h1.t2{font-family:'Bricolage Grotesque',sans-serif;font-size:27px;font-weight:80
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <script src="config.js?v=20261208b"></script>
-<script>window.NYICIL_BUILD="1797702844";</script></head>
+<script>window.NYICIL_BUILD="1797703549";</script></head>
 <body>
 <div id="app"><div id="banner"></div><main id="view"></main></div>
 <nav id="nav"><div id="navin"></div></nav>
@@ -486,8 +502,29 @@ function timeline(d) {
   d.oth.forEach(o => { const hv = heldAmt(o); if (hv > 0) { by[o.due] = (by[o.due] || 0) + hv; (apps[o.due] = apps[o.due] || new Set()).add(o.appId); } });
   const ks = Object.keys(by).sort(); if (!ks.length) return '';
   const show = ks.slice(0, 4), t = todayISO();
-  return '<div class="tlw2"><div class="tnow"><i></i><small>Hari ini</small></div>' + show.map(k => { const ap = Array.from(apps[k]); const late = k < t; return '<div class="tnode"><div class="tic">' + ap.slice(0, 2).map(id => miniTile(appOf(id))).join('') + (ap.length > 2 ? '<span style="background:#4B4680">+' + (ap.length - 2) + '</span>' : '') + '</div><b' + (late ? ' style="color:#FFB4A8"' : '') + '>' + esc(shortD(k)) + '</b><small>' + rp(by[k]) + '</small></div>'; }).join('') + '</div>' + (ks.length > 4 ? '<div style="font-size:11px;color:#CFCBF7;text-align:right">+' + (ks.length - 4) + ' tanggal lagi di bawah</div>' : '');
+  return '<div class="tlw2"><div class="tnow"><i></i><small>Hari ini</small></div>' + show.map(k => { const ap = Array.from(apps[k]); const late = k < t; return '<button class="tnode" data-act="tljump" data-id="' + k + '" aria-label="Lihat tagihan ' + esc(shortD(k)) + '"><span class="tic">' + ap.slice(0, 2).map(id => miniTile(appOf(id))).join('') + (ap.length > 2 ? '<span style="background:#4B4680">+' + (ap.length - 2) + '</span>' : '') + '</span><b' + (late ? ' style="color:#FFB4A8"' : '') + '>' + esc(shortD(k)) + '</b><small>' + rp(by[k]) + '</small></button>'; }).join('') + '</div>' + (ks.length > 4 ? '<div style="font-size:11px;color:#CFCBF7;text-align:right">+' + (ks.length - 4) + ' tanggal lagi di bawah</div>' : '');
 }
+function wJump(due) {
+  const c = Array.from(document.querySelectorAll('.wcard')).find(x => (x.dataset.k || '').split('|')[1] === due); if (!c) return;
+  const prev = c.style.position; c.style.position = 'relative'; const y = c.getBoundingClientRect().top + window.scrollY; c.style.position = prev;
+  const rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: Math.max(0, y - 90), behavior: rm ? 'auto' : 'smooth' });
+  if (!rm) { c.classList.remove('pulse'); setTimeout(() => { c.classList.add('pulse'); setTimeout(() => c.classList.remove('pulse'), 600); }, 350); }
+}
+let wRaf = 0;
+function wScroll() {
+  wRaf = 0; if (ui.route !== 'tagihan') return;
+  const rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelectorAll('.wal').forEach(w => {
+    const cs = Array.from(w.querySelectorAll(':scope > .wcard')), anyOpen = cs.some(c => c.classList.contains('open'));
+    const top = w.getBoundingClientRect().top, vh = window.innerHeight;
+    let p = 1 || rm || anyOpen ? 1 : Math.max(0, Math.min(1, (vh * .72 - top) / (vh * .45)));
+    const gap = 34;
+    cs.forEach((c, i) => { c.style.transform = p < 1 ? 'translateY(' + (-(1 - p) * gap * i).toFixed(1) + 'px)' : ''; });
+    w.style.marginBottom = p < 1 ? (-(1 - p) * gap * (cs.length - 1)).toFixed(1) + 'px' : '';
+  });
+}
+window.addEventListener('scroll', () => { if (!wRaf) wRaf = requestAnimationFrame(wScroll); }, { passive: true });
 function walletCards(items) {
   const groups = {}, order = [];
   items.forEach(o => { const k = o.appId + '|' + o.due; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(o); });
@@ -498,8 +535,8 @@ function walletCard(g, key, z) {
   const real = g.filter(b => b.real !== false), realIds = real.map(b => b.id), open = !!ui.open[key], late = real.some(b => b.due < todayISO() && remaining(b) > 0);
   const single = g.length === 1 ? g[0] : null, pill = single && single.instTotal > 0 ? single.inst + '/' + single.instTotal : '';
   const pids = Array.from(new Set(g.map(b => b.personId))), ic = safeImg(app.icon);
-  let h = '<div class="wcard' + (open ? ' open' : '') + (!real.length ? ' est' : '') + '" data-k="' + esc(key) + '" style="background:' + col + ';z-index:' + (z + 1) + '">';
-  h += '<button class="whead" data-act="togglegroup" data-k="' + esc(key) + '" aria-expanded="' + open + '"><span class="wtl">' + (ic ? '<img alt="" src="' + ic + '">' : esc(initials(app.name))) + '</span><span style="min-width:0;flex:1"><span class="wnm">' + esc(app.name) + (pill ? '<span class="wpill">' + pill + '</span>' : '') + '</span><span class="wsub" style="display:block">' + (late ? '<span class="wlate">' + esc(chip.t) + '</span> ' + esc(shortD(g[0].due)) : esc(shortD(g[0].due)) + ' · ' + esc(chip.t.toLowerCase())) + (!real.length ? ' · perkiraan' : '') + '</span></span><span class="wam">' + rp(total) + '</span></button>';
+  let h = '<div class="wcard' + (open ? ' open' : '') + (!real.length ? ' est' : '') + '" data-k="' + esc(key) + '" style="background:' + tint(col, .84) + ';z-index:' + (z + 1) + '">';
+  h += '<button class="whead" data-act="togglegroup" data-k="' + esc(key) + '" aria-expanded="' + open + '"><span class="wtl" style="background:' + col + '">' + (ic ? '<img alt="" src="' + ic + '">' : esc(initials(app.name))) + '</span><span style="min-width:0;flex:1"><span class="wnm">' + esc(app.name) + (pill ? '<span class="wpill">' + pill + '</span>' : '') + '</span><span class="wsub" style="display:block;margin-top:4px">' + (late ? '<span class="wlate">' + esc(chip.t) + '</span> <span class="wchip">' + esc(shortD(g[0].due)) + '</span>' : '<span class="wchip">' + esc(shortD(g[0].due)) + ' · ' + esc(chip.t.toLowerCase()) + (!real.length ? ' · perkiraan' : '') + '</span>') + '</span></span><span class="wam">' + rp(total) + '</span></button>';
   if (pids.length > 1 || !isMe(pids[0])) h += '<div class="wavs">' + pids.map(id => avatar(personOf(id), 24)).join('') + '</div>';
   if (open) {
     h += '<div class="wbody">' + g.map(b => { const p = personOf(b.personId), other = !isMe(b.personId), r = b.real !== false; return '<div class="wrow"' + (r ? ' data-act="bill" data-id="' + esc(b.id) + '" role="button" tabindex="0" style="cursor:pointer"' : '') + '>' + avatar(p, 28) + '<span class="col" style="flex:1;min-width:0;gap:1px"><span class="ell" style="font-weight:700;font-size:14px">' + esc(b.note || p.name) + '</span><span class="sub ell" style="font-size:11.5px">' + esc((b.note ? p.name + ' · ' : '') + billLabel(b)) + '</span></span>' + (other && r ? payTag(b, 'bill') : '') + '<b style="font-size:14px;white-space:nowrap">' + rp(remaining(b)) + '</b></div>'; }).join('') + '</div>';
@@ -642,29 +679,30 @@ const ICON = {
 const LOGO = '<svg width="36" height="36" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="56" fill="#1B1464"/><g fill="none" stroke-width="28" stroke-linecap="round" transform="rotate(-115 120 120)"><circle cx="120" cy="120" r="64" stroke="#C8F547" stroke-dasharray="96 306.1"/><circle cx="120" cy="120" r="64" stroke="#C8F547" stroke-dasharray="96 306.1" transform="rotate(120 120 120)"/><circle cx="120" cy="120" r="64" stroke="#6F63E8" stroke-dasharray="96 306.1" transform="rotate(240 120 120)"/></g><circle cx="120" cy="120" r="12" fill="#C8F547"/></svg>';
 const BACK = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1B1464" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 function header(title, extra, right) {
-  return '<div class="hdr"><div class="col g4"><div class="brand">' + LOGO + '<span>nyicil.in</span></div><div class="dateline">' + esc(longD(todayISO())) + '</div><div class="row g10"><h1 class="t">' + esc(title) + '</h1>' + (extra || '') + '</div></div>' + (right || '') +
-    '<button data-act="go" data-r="kelola" aria-label="Kelola daftar" style="width:44px;height:44px;border-radius:50%;border:0;padding:0;box-shadow:0 0 0 2px #1B1464;background:none">' + avatar(meP(), 44) + '</button></div>';
+  return '<div class="hdr"><div class="col g4" style="min-width:0"><div class="dateline">' + esc(longD(todayISO())) + '</div><div class="row g10"><h1 class="t">' + esc(title) + '</h1>' + (extra || '') + '</div></div><div class="row g8" style="flex:none">' + (right || '') +
+    '<button data-act="go" data-r="kelola" aria-label="Kelola daftar" style="width:44px;height:44px;border-radius:50%;border:0;padding:0;box-shadow:0 0 0 2px #1B1464;background:none">' + avatar(meP(), 44) + '</button></div></div>';
 }
 const CHEV = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 const CHEVR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M9 6l6 6-6 6"/></svg>';
 function subHeader(title, back) { return '<div class="pg" style="padding-top:calc(24px + env(safe-area-inset-top))"><div class="row g12"><button data-act="go" data-r="' + back + '" aria-label="Kembali" style="width:44px;height:44px;border-radius:50%;border:0;background:#fff;display:flex;align-items:center;justify-content:center;padding:0">' + BACK + '</button><h1 class="t2">' + esc(title) + '</h1></div></div>'; }
 
-function monthBtnLabel(mk) { const [y, m] = mk.split('-').map(Number); return MON[m - 1] + (y !== +todayISO().slice(0, 4) ? ' ' + y : ''); }
+function monthBtnLabel(mk) { const [y, m] = mk.split('-').map(Number), t = todayISO(), d = (y - +t.slice(0, 4)) * 12 + m - +t.slice(5, 7); return MON[m - 1] + (d > 6 || d < 0 ? ' ' + y : ''); }
 function vTagihan() {
   const cur = todayISO().slice(0, 7);
   if (!ui.bmonth) { const c = monthData(cur); ui.bmonth = c.items.some(o => remaining(o) > 0) ? cur : shiftMonthKey(cur, 1); }
   if (ui.bmonth < cur) ui.bmonth = cur;
   const mk = ui.bmonth, isCur = mk === cur, d = monthData(mk);
-  const rbtn = '<button class="rpill" data-act="go" data-r="riwayat" aria-label="Riwayat yang sudah dibayar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">' + ICON.clock + '</svg>Riwayat</button>';
-  let h = header('Tagihan', '<button class="monbtn" data-act="sheet" data-s="monthpick" aria-label="Pilih bulan">' + esc(monthBtnLabel(mk)) + CHEV + '</button>', rbtn);
+  const sq = !!(ui.bqOpen || ui.bq), rbtn = '<button class="hic' + (sq ? ' on' : '') + '" data-act="bqopen" aria-label="Cari tagihan" aria-expanded="' + sq + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button><button class="hic" data-act="go" data-r="riwayat" aria-label="Riwayat yang sudah dibayar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">' + ICON.clock + '</svg></button>';
+  let h = header('Tagihan');
   if (S.bills.length === 0) {
     return h + '<div class="empty"><div style="width:64px;height:64px">' + LOGO.replace('width="36" height="36"', 'width="64" height="64"') + '</div><div class="disp" style="font-size:20px">Belum ada tagihan</div><div class="sub" style="max-width:260px;line-height:1.45">Ketuk tombol + di bawah untuk mencatat tagihan pertamamu.</div></div>';
   }
-  h += bqBox();
   const bq = (ui.bq || '').trim();
-  if (bq) return h + '<div class="pg" style="gap:12px;padding-top:12px">' + bqResults(bq) + '</div>';
   const tl = timeline(d);
-  h += '<div class="hero"><div style="font-size:13px;font-weight:500;color:#CFCBF7">' + (isCur ? 'Total tagihanmu bulan ini' : 'Total tagihanmu di bulan ' + esc(MONF[+mk.slice(5) - 1])) + '</div><div class="heroamt">' + rp(d.mineSum) + '</div>' + (tl || '<div style="font-size:13px;color:#E6E3FF">' + (d.mine.length ? 'Semua tagihanmu di bulan ini sudah lunas.' : 'Tidak ada tagihanmu di bulan ini.') + '</div>') + '</div>';
+  const hbar = '<div class="hbar"><button class="hchip" data-act="sheet" data-s="monthpick" aria-label="Pilih bulan">' + esc(MONF[+mk.slice(5) - 1] + (mk.slice(0, 4) !== cur.slice(0, 4) && +mk.slice(5) > 6 ? ' ' + mk.slice(0, 4) : '')) + CHEV + '</button><span class="row g8">' + rbtn + '</span></div>';
+  h += '<div class="hero">' + hbar + '<div style="font-size:13px;font-weight:500;color:#CFCBF7;margin-top:4px">' + (isCur ? 'Total tagihanmu bulan ini' : 'Total tagihanmu') + '</div><div class="heroamt">' + rp(d.mineSum) + '</div>' + (tl || '<div style="font-size:13px;color:#E6E3FF">' + (d.mine.length ? 'Semua tagihanmu di bulan ini sudah lunas.' : 'Tidak ada tagihanmu di bulan ini.') + '</div>') + '</div>';
+  if (sq) h += '<div style="height:14px"></div>' + bqBox();
+  if (bq) return h + '<div class="pg" style="gap:12px;padding-top:4px">' + bqResults(bq) + '</div>';
   if (isCur && bkDue()) h += '<button class="ban" data-act="backup" style="background:#fff;color:var(--ink)"><span>Sudah lebih dari sebulan datamu belum dicadangkan. Ketuk untuk simpan salinannya.</span></button>';
   const open = d.items.filter(o => remaining(o) > 0);
   h += '<div style="padding-top:16px">' + (open.length ? walletCards(open) : '<div class="pg"><div class="card sub" style="text-align:center">Tidak ada tagihan yang belum dibayar di bulan ini.</div></div>') + '</div>';
@@ -1515,6 +1553,8 @@ const A = {
     const el = $('#lock'); if (el) { el.hidden = true; el.innerHTML = ''; } LK.ask = false; A.logout();
   },
   bqclear: () => { ui.bq = ''; ui.bqFocus = true; render(); },
+  bqopen: () => { ui.bqOpen = !(ui.bqOpen || ui.bq); if (!ui.bqOpen) ui.bq = ''; ui.bqFocus = ui.bqOpen; render(); },
+  tljump: t => wJump(t.dataset.id),
   dopin: async () => {
     const d = ui.sheet, cur = pinGet(); d.err = '';
     if (cur && (d.p0 || '').length !== 4) { d.err = 'Isi PIN yang sekarang.'; return drawSheet(); }
@@ -1896,6 +1936,7 @@ function render() {
   if (ui.route === 'tagihan' && ui.bqFocus) { ui.bqFocus = false; const be = $('#b-q'); if (be) { try { be.focus(); const n = be.value.length; be.setSelectionRange(n, n); } catch (e) {} } }
   if (ui.sheet) drawSheet();
   document.title = 'Nyicil.in';
+  if (ui.route === 'tagihan') requestAnimationFrame(wScroll);
 }
 Store.onChange = () => { render(); };
 ui.route = routeFromHash();
