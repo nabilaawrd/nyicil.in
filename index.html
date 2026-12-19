@@ -104,6 +104,10 @@ h1.t2{font-family:'Bricolage Grotesque',sans-serif;font-size:27px;font-weight:80
 .nv{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:60px;min-height:44px;color:var(--sub);font-size:11px;font-weight:500;background:none;border:0}
 .nv.on{color:var(--ink);font-weight:700}
 .nv svg{stroke:currentColor}
+.nv{position:relative}.nvdot{position:absolute;top:2px;right:16px;width:9px;height:9px;border-radius:50%;background:#E0457B;border:2px solid #fff}
+.nearbox{margin-top:12px;background:#C8F547;color:#1B1464;border-radius:16px;padding:10px 12px}
+.heldnote{background:#FFE6D1;color:#8A3200;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
+.sw{width:46px;height:28px;border-radius:14px;flex:none;position:relative;background:#D9D5F2}.sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff}.sw.on{background:#1B1464}.sw.on i{left:21px;background:#C8F547}
 .plus{width:60px;height:60px;margin-top:-30px;border-radius:50%;background:var(--ink);border:5px solid var(--bg);display:flex;align-items:center;justify-content:center}
 #sheetwrap{position:fixed;inset:0;z-index:40;display:flex;align-items:flex-end;justify-content:center;background:rgba(27,20,100,.45)}
 #sheetwrap[hidden]{display:none}
@@ -156,7 +160,7 @@ h1.t2{font-family:'Bricolage Grotesque',sans-serif;font-size:27px;font-weight:80
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <script src="config.js?v=20261208b"></script>
-<script>window.NYICIL_BUILD="1797232541";</script></head>
+<script>window.NYICIL_BUILD="1797701331";</script></head>
 <body>
 <div id="app"><div id="banner"></div><main id="view"></main></div>
 <nav id="nav"><div id="navin"></div></nav>
@@ -406,12 +410,44 @@ function monthScope() {
 }
 function claims() {
   const out = [];
-  S.bills.forEach(b => { if (!isMe(b.personId) && !b.reimbursed) out.push({ src: 'bill', id: b.id, personId: b.personId, appId: b.appId, amount: owed(b), label: billLabel(b), note: b.note || '', date: b.due, late: b.due < todayISO() && remaining(b) > 0, paidByMe: remaining(b) === 0, age: null }); });
-  S.hist.forEach(h => { if (!isMe(h.personId) && !h.reimbursed) out.push({ src: 'hist', id: h.id, personId: h.personId, appId: h.appId, amount: h.claim != null ? h.claim : h.amount, label: h.label, note: h.note || '', date: h.date, late: false, paidByMe: true, age: diffDays(todayISO(), h.date) }); });
+  S.bills.forEach(b => { if (!isMe(b.personId) && !b.reimbursed) out.push({ src: 'bill', id: b.id, personId: b.personId, appId: b.appId, amount: owed(b) - gotAmt(b), label: billLabel(b), note: b.note || '', date: b.due, late: b.due < todayISO() && remaining(b) > 0, paidByMe: remaining(b) === 0, age: null }); });
+  S.hist.forEach(h => { if (!isMe(h.personId) && !h.reimbursed) out.push({ src: 'hist', id: h.id, personId: h.personId, appId: h.appId, amount: (h.claim != null ? h.claim : h.amount) - Math.min(h.claim != null ? h.claim : h.amount, h.got || 0), label: h.label, note: h.note || '', date: h.date, late: false, paidByMe: true, age: diffDays(todayISO(), h.date) }); });
   return out;
 }
 const fronted = b => Math.max(0, (b.paid || 0) - (b.paidOther || 0));
 const owed = b => Math.max(0, b.amount - (b.paidOther || 0));
+const fullClaim = x => x.kind === 'hist' ? (x.claim != null ? x.claim : x.amount) : owed(x);
+const gotAmt = x => x.reimbursed ? fullClaim(x) : Math.min(fullClaim(x), x.got || 0);
+const heldAmt = b => (!isMe(b.personId) && b.real !== false && remaining(b) > 0) ? Math.max(0, gotAmt(b) - fronted(b)) : 0;
+function payTag(x, src) {
+  const g = gotAmt(x), f = fullClaim(x), st = x.reimbursed || (f > 0 && g >= f) ? ['Sudah bayar', '#DDF5E3', '#14633A'] : g > 0 ? ['Kurang ' + rp(f - g), '#FFF1C2', '#7A5600'] : ['Belum bayar', '#FFE0F0', '#8A1F57'];
+  const sty = 'background:' + st[1] + ';color:' + st[2];
+  return src ? '<button class="tag chipbtn" style="' + sty + '" data-act="reimb" data-src="' + src + '" data-id="' + esc(x.id) + '">' + st[0] + '</button>' : '<span class="tag" style="' + sty + '">' + st[0] + '</span>';
+}
+function heldNote(bs, app, due) {
+  const hs = bs.filter(b => heldAmt(b) > 0); if (!hs.length) return '';
+  const names = Array.from(new Set(hs.map(b => personOf(b.personId).name))), tot = hs.reduce((a, b) => a + heldAmt(b), 0);
+  return '<div class="heldnote">Uang ' + esc(names.join(' dan ')) + ' <b>' + rp(tot) + '</b> sudah kamu terima, belum disetor ke ' + esc(app.name) + '. Simpan untuk bayar ' + esc(shortD(due)) + '.</div>';
+}
+const dayMon = iso => +iso.slice(8, 10) + ' ' + MONF[+iso.slice(5, 7) - 1];
+function nearBox(d) {
+  const t = todayISO(), by = {}, held = {};
+  d.mine.forEach(o => { const r = remaining(o); if (r > 0) by[o.due] = (by[o.due] || 0) + r; });
+  d.oth.forEach(o => { const hv = heldAmt(o); if (hv > 0) { by[o.due] = (by[o.due] || 0) + hv; (held[o.due] = held[o.due] || []).push(o); } });
+  const ks = Object.keys(by).sort();
+  if (!ks.length) return '<div style="font-size:12px;color:#E6E3FF;margin-top:4px">' + (d.mine.length ? 'Semua tagihanmu di bulan ini sudah lunas.' : 'Tidak ada tagihanmu di bulan ini.') + '</div>';
+  const k = ks[0], dd = diffDays(k, t), when = dd < 0 ? 'telat ' + (-dd) + ' hari' : dd === 0 ? 'hari ini' : dd + ' hari lagi';
+  const hs = held[k] || [], hsum = hs.reduce((a, o) => a + heldAmt(o), 0), names = Array.from(new Set(hs.map(o => personOf(o.personId).name)));
+  return '<div class="nearbox"><div style="font-size:12px;font-weight:600;line-height:1.35">Yang harus dibayar paling dulu: ' + esc(dayMon(k)) + ' (' + when + ')</div><div class="disp" style="font-size:22px;line-height:1.25">' + rp(by[k]) + '</div>' + (hsum ? '<div style="font-size:11px;margin-top:2px">Termasuk uang ' + esc(names.join(' dan ')) + ' ' + rp(hsum) + ' yang sudah kamu terima</div>' : '') + '</div>';
+}
+const advLeft = () => S.inc.filter(x => x.adv).reduce((a, x) => a + Math.max(0, x.amount - (x.cutDone || 0)), 0);
+const advFirst = () => { const a = S.inc.filter(x => x.adv && (x.cutDone || 0) < x.amount); return a.length ? a[0] : null; };
+function incCut(d) {
+  const full = digits(d.amount), pa = advLeft(); if (!pa || d.adv || !d.cut) return '';
+  const cut = Math.min(full, pa);
+  return '<div class="isi"><div class="ir"><span>Dipotong (ambil duluan)</span><span class="am">' + (full ? '−' + rp(cut) : '−' + rp(pa)) + '</span></div><div class="ir"><span><b>Yang kamu terima</b></span><span class="am">' + (full ? rp(full - cut) : '-') + '</span></div></div>';
+}
+const swHTML = on => '<span class="sw ' + (on ? 'on' : '') + '"><i></i></span>';
 const OLD_DAYS = 14;
 function billLabel(b) { const t = typeOf(b.typeId); return t.name + (b.instTotal > 0 ? ' · ' + b.inst + '/' + b.instTotal : ''); }
 function dueChip(b) {
@@ -423,7 +459,7 @@ function dueChip(b) {
 function nextPeriod(b) {
   const t = typeOf(b.typeId), nb = Object.assign({}, b);
   delete nb._doc;
-  nb.paid = 0; nb.reimbursed = false; delete nb.paidOther;
+  nb.paid = 0; nb.reimbursed = false; delete nb.paidOther; delete nb.got;
   if (b.instTotal > 0) { if (b.inst >= b.instTotal) return null; nb.inst = b.inst + 1; nb.estimated = false; }
   else { nb.estimated = true; if (nb.items) nb.items = []; }
   nb.due = addMonths(b.due, 1, b.dueDay);
@@ -432,7 +468,7 @@ function nextPeriod(b) {
 function doPay(b, direct) {
   const prev = Object.assign({}, Store.docs.get('bill-' + b.id)), hid = uid(), other = !isMe(b.personId), fr = fronted(b), ow = owed(b);
   const claim = other && direct && fr > 0 ? fr : ow, reimb = other && direct ? (fr === 0 || !!b.reimbursed) : !!b.reimbursed;
-  put('hist-' + hid, { kind: 'hist', id: hid, billId: b.id, appId: b.appId, typeId: b.typeId, personId: b.personId, amount: b.amount, claim, date: todayISO(), label: billLabel(b), note: b.note || '', reimbursed: reimb });
+  put('hist-' + hid, Object.assign({ kind: 'hist', id: hid, billId: b.id, appId: b.appId, typeId: b.typeId, personId: b.personId, amount: b.amount, claim, date: todayISO(), label: billLabel(b), note: b.note || '', reimbursed: reimb }, !reimb && b.got > 0 ? { got: Math.min(b.got, claim) } : {}));
   const nb = nextPeriod(b);
   if (nb) { logPush(nb, 'pay', remaining(b), { lbl: billLabel(b) }); put('bill-' + b.id, nb); } else del('bill-' + b.id);
   return { id: b.id, prev, hid, more: !!nb };
@@ -462,7 +498,7 @@ function occs(from, to, overdue) {
       const real = k === 0;
       if (due < from && !(real && overdue && remaining(b) > 0)) continue;
       const o = Object.assign({}, b, { due, real, k });
-      if (!real) { o.inst = b.instTotal > 0 ? b.inst + k : 0; o.paid = 0; o.paidOther = 0; o.reimbursed = false; o.estimated = !(b.instTotal > 0); }
+      if (!real) { o.inst = b.instTotal > 0 ? b.inst + k : 0; o.paid = 0; o.paidOther = 0; o.reimbursed = false; o.got = 0; o.estimated = !(b.instTotal > 0); }
       out.push(o);
     }
   });
@@ -549,9 +585,7 @@ function vTagihan() {
   if (isCur && nearest) sub += ' · terdekat ' + shortD(nearest.due) + ' (' + dueChip(nearest).t + ')';
   if (!isCur && d.mine.length) sub += ' · cicilan tetap dan yang sudah dicatat';
   if (isCur && d.doneMe > 0) sub += ' · sudah lunas ' + rp(d.doneMe);
-  h += '<div class="hero"><div style="font-size:13px;font-weight:500;color:#CFCBF7">' + (isCur ? 'Punyaku yang harus dibayar bulan ini' : 'Punyaku di ' + esc(MONF[+mk.slice(5) - 1])) + '</div><div class="heroamt">' + rp(d.mineSum) + '</div><div style="font-size:12px;color:#E6E3FF">' + esc(sub) + '</div>';
-  if (d.othSum > 0) h += '<button class="claimbox" data-act="go" data-r="piutang"><span style="font-size:13px;color:#CFCBF7">Talangan orang lain <b style="color:#fff;font-size:15px;margin-left:6px">' + rp(d.othSum) + '</b></span><span class="row g4" style="color:#C8F547;font-size:13px;font-weight:700">Lihat' + CHEVR + '</span></button>';
-  h += '</div>';
+  h += '<div class="hero"><div style="font-size:13px;font-weight:500;color:#CFCBF7">' + (isCur ? 'Total tagihanmu bulan ini' : 'Total tagihanmu di bulan ' + esc(MONF[+mk.slice(5) - 1])) + '</div><div class="heroamt">' + rp(d.mineSum) + '</div>' + nearBox(d) + '</div>';
   if (isCur) {
     const pc = prepCalc();
     if (pc) {
@@ -588,8 +622,8 @@ function billCard(b) {
     '<span class="col g4" style="flex:1;min-width:0"><span class="bname">' + esc(app.name) + '</span><span class="sub ell">' + esc((b.note ? b.note + ' · ' : '') + billLabel(b)) + '</span></span>' +
     '<span class="col g4" style="align-items:flex-end"><span class="amt">' + rp(remaining(b)) + '</span><span class="cd ' + chip.c + '">' + chip.t + '</span></span></div>' +
     '<div class="row g8" style="flex-wrap:wrap">' + personTag(p) +
-    (other ? '<span class="tag" style="' + (b.reimbursed ? 'background:#DDF5E3;color:#14633A' : 'background:#FFE0F0;color:#8A1F57') + '">' + (b.reimbursed ? 'Sudah diganti' : 'Belum diganti') + '</span>' : '') +
-    '<span class="sub">' + (real && b.paid > 0 ? 'Dibayar ' + rp(b.paid) + ' dari ' + rp(b.amount) : (b.estimated ? 'Perkiraan · ' : '') + 'Jatuh tempo ' + esc(shortD(b.due))) + '</span></div></div>';
+    (other ? payTag(b) : '') +
+    '<span class="sub">' + (real && b.paid > 0 ? 'Dibayar ' + rp(b.paid) + ' dari ' + rp(b.amount) : (b.estimated ? 'Perkiraan · ' : '') + 'Jatuh tempo ' + esc(shortD(b.due))) + '</span></div>' + (other && real ? heldNote([b], app, b.due) : '') + '</div>';
   return h;
 }
 function groupCard(g, key) {
@@ -604,16 +638,17 @@ function groupCard(g, key) {
   if (!open) {
     h += '<div class="row g8" style="align-items:flex-end"><div class="row g8" style="flex-wrap:wrap;flex:1;min-width:0">' + pids.map(id => personTag(personOf(id), ' ' + rp(byP[id]))).join('') + '<span class="sub" style="font-size:12px">ketuk untuk rincian</span></div>' + (realIds.length ? '<button class="lunasbtn" data-act="payall" data-ids="' + realIds.map(esc).join(',') + '">Lunas</button>' : '') + '</div>';
   } else {
-    h += '<div class="sub" style="font-size:12px;line-height:1.4">Total ini sama dengan satu tagihan di ' + esc(app.name) + '. Jatuh tempo ' + esc(shortD(g[0].due)) + '.</div><div class="col" style="border-top:1.5px solid var(--pill)">';
+    h += '<div class="sub" style="font-size:12px;line-height:1.4">Bayar ke ' + esc(app.name) + ' ' + rp(total) + ' sebelum ' + esc(shortD(g[0].due)) + '.</div><div class="col" style="border-top:1.5px solid var(--pill)">';
     g.forEach(b => {
       const p = personOf(b.personId), other = !isMe(b.personId), real = b.real !== false;
       h += '<div class="row g8" style="min-height:48px;border-bottom:1.5px solid var(--pill)"><div class="row g8"' + (real ? ' data-act="bill" data-id="' + esc(b.id) + '" role="button" tabindex="0"' : '') + ' style="flex:1;min-width:0;min-height:48px;' + (real ? 'cursor:pointer' : '') + '">' + avatar(p, 28) +
         '<span class="col" style="gap:1px;min-width:0;flex:1"><span class="ell" style="font-weight:700">' + esc(b.note || p.name) + '</span><span class="sub ell" style="font-size:11px">' + esc((b.note ? p.name + ' · ' : '') + billLabel(b)) + '</span></span></div>' +
-        (other && real ? '<button class="tag chipbtn" style="' + (b.reimbursed ? 'background:#DDF5E3;color:#14633A' : 'background:#FFE0F0;color:#8A1F57') + '" data-act="reimb" data-src="bill" data-id="' + esc(b.id) + '">' + (b.reimbursed ? 'Diganti' : 'Belum') + '</button>' : '') +
+        (other && real ? payTag(b, 'bill') : '') +
         '<span class="amt" style="font-size:15px">' + rp(remaining(b)) + '</span></div>';
     });
     h += '</div>';
   }
+  h += heldNote(g, app, g[0].due);
   if (open && realIds.length) h += '<div class="row g8" style="justify-content:flex-end"><button class="lunasbtn" data-act="gpart" data-ids="' + realIds.map(esc).join(',') + '">Bayar sebagian</button><button class="lunasbtn" data-act="payall" data-ids="' + realIds.map(esc).join(',') + '">Lunas semua</button></div>';
   return h + '</div>';
 }
@@ -692,7 +727,7 @@ function vRekap() {
   rows.forEach(r => {
     const app = appOf(r.appId);
     const chip = r.kind === 'open' ? (function () { const c = dueChip({ due: r.date }); return '<span class="cd ' + c.c + '">' + c.t + '</span>'; })() : r.kind === 'done' ? '<span class="cd ok">Sudah dibayar</span>' : '<span class="cd" style="background:var(--pill);color:var(--pillink)">Perkiraan</span>';
-    const st = r.src ? '<button class="tag chipbtn" style="' + (r.reimbursed ? 'background:#DDF5E3;color:#14633A' : 'background:#FFE0F0;color:#8A1F57') + '" data-act="reimb" data-src="' + r.src + '" data-id="' + esc(r.id) + '">' + (r.reimbursed ? 'Sudah diganti' : 'Belum diganti') + '</button>' : '';
+    const st = r.src ? '<button class="tag chipbtn" style="' + (r.reimbursed ? 'background:#DDF5E3;color:#14633A' : 'background:#FFE0F0;color:#8A1F57') + '" data-act="reimb" data-src="' + r.src + '" data-id="' + esc(r.id) + '">' + (r.reimbursed ? 'Sudah bayar' : 'Belum bayar') + '</button>' : '';
     h += '<div class="card col g10" style="' + (r.late ? 'border:2px solid var(--red)' : '') + '"><div class="row g12">' + tile(app, 44) + '<div class="col" style="flex:1;min-width:0;gap:2px"><span class="bname">' + esc(app.name) + '</span><span class="sub ell">' + esc((r.note ? r.note + ' · ' : '') + r.label) + ' · ' + esc(shortD(r.date)) + '</span></div><span class="amt">' + rp(r.amount) + '</span></div><div class="row g8" style="flex-wrap:wrap">' + chip + st + '</div></div>';
   });
   if (claimable.length) h += '<button class="btn ink-lime full" data-act="tagih" data-id="' + esc(p.id) + '" data-m="' + mk + '">Kirim pesan tagih</button><button class="btn alt full" data-act="reimbmonth" data-id="' + esc(p.id) + '" data-m="' + mk + '" style="height:48px">Tandai semua sudah diganti</button>';
@@ -708,7 +743,7 @@ function newQuick() {
   let last = ''; try { last = localStorage.getItem('nyicil-lastapp') || ''; } catch (e) {}
   const apps = S.settings.apps, top = apps.slice().sort((a, b) => (cnt[b.id] || 0) - (cnt[a.id] || 0))[0];
   const appId = apps.find(a => a.id === last) ? last : (top ? top.id : '');
-  return { amount: '', kind: 'sekali', appId, personId: meP().id, note: '', due: '', dueAuto: true, noteOpen: false, dateOpen: false, err: '', focus: true };
+  return { amount: '', kind: 'sekali', appId, personId: meP().id, note: '', due: '', dueAuto: true, noteOpen: false, dateOpen: false, err: '', focus: true, jj: true };
 }
 function qDue(q) {
   if (!q.dueAuto && /^\d{4}-\d{2}-\d{2}$/.test(q.due)) return q.due;
@@ -747,7 +782,7 @@ function qPlan(q) {
 /* ===== bayar sebagian dari total gabungan ===== */
 function gOrder(ids) {
   const bs = (ids || []).map(id => S.bills.find(x => x.id === id)).filter(b => b && remaining(b) > 0);
-  const rank = b => !isMe(b.personId) && b.reimbursed ? 0 : isMe(b.personId) ? 1 : 2;
+  const rank = b => !isMe(b.personId) && gotAmt(b) > 0 ? 0 : isMe(b.personId) ? 1 : 2;
   return bs.map((b, i) => ({ b, i })).sort((x, y) => rank(x.b) - rank(y.b) || x.i - y.i).map(x => x.b);
 }
 function gSplit(ids, n) {
@@ -760,7 +795,7 @@ function gPrev(d) {
   if (!n) return '<div class="sub" style="font-size:13px">Total gabungan ' + rp(tot) + '. Isi yang kamu bayar, nanti app membaginya.</div>';
   const sp = gSplit(d.ids, n);
   return '<div class="isi">' + sp.out.map(x => '<div class="ir"><span class="row g8" style="min-width:0">' + avatar(personOf(x.b.personId), 24) + '<span><b>' + esc(personOf(x.b.personId).name) + '</b><small>' + (x.full ? 'lunas' : 'sisa ' + rp(remaining(x.b) - x.take)) + '</small></span></span><span class="am">' + rp(x.take) + '</span></div>').join('') + '</div>' +
-    (sp.over > 0 ? '<div style="background:#FFE6D1;color:#8A3200;border-radius:12px;padding:10px 12px;font-size:13px">Lebih ' + rp(sp.over) + ' dari total. Yang dicatat cukup ' + rp(tot) + '.</div>' : '<div class="sub" style="font-size:12px">Urutan: yang sudah diganti orangnya, lalu punyamu, lalu talangan lain. Sisa total ' + rp(tot - n) + '.</div>');
+    (sp.over > 0 ? '<div style="background:#FFE6D1;color:#8A3200;border-radius:12px;padding:10px 12px;font-size:13px">Lebih ' + rp(sp.over) + ' dari total. Yang dicatat cukup ' + rp(tot) + '.</div>' : '<div class="sub" style="font-size:12px">Urutan: uang orang yang sudah kamu terima, lalu punyamu, lalu talangan lain. Sisa total ' + rp(tot - n) + '.</div>');
 }
 /* ===== cek sebelum beli ===== */
 function cekCalc(d) {
@@ -820,6 +855,7 @@ function logText(e) {
   if (e.a === 'pay') return ['Lunas' + (e.lbl ? ' · ' + e.lbl : ''), rp(e.amt)];
   if (e.a === 'edit') return ['Diubah' + (e.x ? ': ' + e.x : ''), ''];
   if (e.a === 'undo') return ['Dibatalkan' + n, '−' + rp(e.amt)];
+  if (e.a === 'reimb') return [(e.by || 'Orangnya') + ' bayar ke kamu', rp(e.amt)];
   return [e.a, rp(e.amt)];
 }
 function isiHTML(b) {
@@ -909,6 +945,7 @@ function vQuick() {
   h += '<div class="field"><span class="lbl">Jenis</span><div class="seg" style="grid-template-columns:repeat(3,1fr)">' + kinds.map(k => '<button class="' + (q.kind === k[0] ? 'on' : '') + '" data-act="qkind" data-id="' + k[0] + '">' + esc(k[1]) + '</button>').join('') + '</div></div>';
   h += '<div class="field"><span class="lbl">Aplikasi</span><div class="chips">' + apps.map(a => '<button class="chip ' + (q.appId === a.id ? 'sel' : '') + '" data-act="qapp" data-id="' + esc(a.id) + '"><span class="dot" style="background:' + (COLORS.includes(a.color) ? a.color : '#5A5680') + '"></span>' + esc(a.name) + '</button>').join('') + '</div></div>';
   h += '<div class="field"><span class="lbl">Punya siapa</span><div class="chips">' + s.people.map(x => '<button class="chip av ' + (q.personId === x.id ? 'sel' : '') + '" data-act="qperson" data-id="' + esc(x.id) + '">' + avatar(x, 32) + esc(x.name) + '</button>').join('') + '</div></div>';
+  if (isMe(q.personId)) h += '<button class="row g10 rowbtn card" data-act="qjj" role="switch" aria-checked="' + (q.jj !== false) + '" style="justify-content:space-between;min-height:56px;text-align:left;padding:10px 14px"><span class="col" style="gap:2px"><b style="font-size:14px">Masuk jatah jajan</b><span class="sub" style="font-size:12px">Dihitung di Jatah jajan minggu ini (tab Duit)</span></span>' + swHTML(q.jj !== false) + '</button>';
   h += '<div id="qprev" class="card sub" style="line-height:1.5;color:var(--ink)">' + p.text + '</div>';
   h += '<div class="chips"><button class="chip add" data-act="qdatet">' + (q.dateOpen ? 'Tutup tanggal' : 'Ubah tanggal') + '</button></div>';
   if (q.dateOpen) h += '<div class="field"><label for="q-due">Jatuh tempo</label><input id="q-due" class="inp" type="date" data-bind="qdue" value="' + esc(qDue(q)) + '"></div>';
@@ -1011,22 +1048,35 @@ function vDuitMain() {
   const ws = weekStart(t), we = isoOf(new Date(parseD(ws).getTime() + 6 * 864e5));
   const wk = S.spd.filter(x => x.date >= ws && x.date <= we).sort((a, b) => a.date < b.date ? 1 : -1), spent = wk.reduce((s, x) => s + x.amount, 0), lim = S.settings.limit;
   const ratio = lim > 0 ? spent / lim : 0, mx = Math.max.apply(null, inc.map(x => x.amount).concat([1]));
-  let h = '<div class="pg" style="padding-top:calc(24px + env(safe-area-inset-top))"><div class="col g4"><span class="dateline">Gajian dan jajan mingguan</span><h1 class="t">Duit</h1></div>' + duitTabs();
+  let h = '<div class="pg" style="padding-top:calc(24px + env(safe-area-inset-top))"><div class="col g4"><span class="dateline">Gajian dan jajan mingguan</span><h1 class="t">Duit</h1></div>' + duitTabs() + '<!--JJ-->';
   h += sisaBan('margin:0;width:100%');
   h += '<button class="ban" data-act="sheet" data-s="cekbeli" style="background:#fff;color:var(--ink);margin:0;width:100%"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M6 6h15l-2 8H8L6 3H3"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg><span style="flex:1"><b>Cek dulu sebelum beli.</b> Lihat efek cicilan baru ke tagihanmu.</span>' + CHEVR + '</button>';
   const last = S.inc.length ? S.inc.slice().sort((a, b) => a.date < b.date ? -1 : 1).slice(-1)[0] : null, ago = last ? diffDays(t, last.date) : null;
   h += '<div class="card col g10"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px"><div class="col g4"><div class="sub" style="font-size:13px">' + (last ? 'Gajian terakhir · ' + esc(shortD(last.date)) : 'Gajian') + '</div><div class="disp" style="font-size:24px;line-height:1.1">' + (last ? rp(last.amount) : 'Belum dicatat') + '</div>' + (inc.length > 1 ? '<div class="sub" style="font-size:12px">Rata-rata ' + rp(avg) + ' per gajian</div>' : '') + '</div><button class="btn ink-lime" data-act="sheet" data-s="inc" style="flex:none;height:44px">Catat gajian</button></div>';
+  if (advLeft() > 0) h += '<div class="heldnote"><b>Gajian berikutnya dipotong ' + rp(advLeft()) + '.</b> Kamu sudah ambil duluan' + (advFirst() ? ' tanggal ' + esc(shortD(advFirst().date)) : '') + '.</div>';
   if (!last) h += '<div class="sub" style="font-size:13px;line-height:1.45">Catat tiap kali gajian supaya hitungan Siapkan pas.</div>';
   else if (ago > 9) h += '<div style="background:#FFE6D1;color:#8A3200;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45">Sudah ' + ago + ' hari belum ada gajian yang dicatat. Kalau sudah gajian, catat supaya hitungan Siapkan pas.</div>';
-  if (S.inc.length) h += '<div class="col" style="border-top:1.5px solid var(--pill)">' + S.inc.slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 4).map(x => '<div class="row" style="justify-content:space-between;min-height:40px;font-size:14px"><span>' + esc(shortD(x.date)) + ' · <b>' + rp(x.amount) + '</b></span><button data-act="delinc" data-id="' + esc(x.id) + '" aria-label="Hapus gajian" class="lnk" style="font-size:13px">Hapus</button></div>').join('') + '</div>';
+  if (S.inc.length) h += '<div class="col" style="border-top:1.5px solid var(--pill)">' + S.inc.slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 4).map(x => '<div class="row" style="justify-content:space-between;min-height:40px;font-size:14px"><span>' + esc(shortD(x.date)) + ' · <b>' + rp(x.amount) + '</b>' + (x.adv ? ' <span class="sub" style="font-size:12px">ambil duluan</span>' : x.cut ? ' <span class="sub" style="font-size:12px">dipotong ' + rp(x.cut) + '</span>' : '') + '</span><button data-act="delinc" data-id="' + esc(x.id) + '" aria-label="Hapus gajian" class="lnk" style="font-size:13px">Hapus</button></div>').join('') + '</div>';
   h += '</div>';
-  const barc = ratio > 1 ? '#D9381E' : ratio >= .6 ? '#FFB02E' : '#6BCB77';
-  h += '<div class="card big col g12"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px"><div class="col g4"><div class="sub" style="font-size:14px">Jajan minggu ini</div><div class="disp" style="font-size:29px;line-height:1.1">' + rp(spent) + '</div></div><button class="btn alt" data-act="sheet" data-s="spd" style="flex:none">Catat jajan</button></div>' +
+  h = h.replace('<!--JJ-->', jjCard(wk, spent, lim, t, we));
+  return h + '</div>';
+}
+function jjCard(wk, spent, lim, t, we) {
+  const ratio = lim > 0 ? spent / lim : 0, perDay = Math.round(lim / 7), daysLeft = diffDays(we, t) + 1, left = lim - spent, open = !!ui.jjOpen;
+  const st = ratio > 1 ? ['Lewat', '#FFD9D2', '#8A1F10'] : ratio >= .8 ? ['Hampir habis', '#FFE6D1', '#8A3200'] : ['Aman', '#DDF5E3', '#14633A'];
+  const barc = ratio > 1 ? '#C2410C' : ratio >= .8 ? '#FFB02E' : '#14633A';
+  let h = '<div class="card big col g10"><div class="row" style="justify-content:space-between;gap:8px"><b style="font-size:16px">Jatah jajan minggu ini</b><span class="tag" style="background:' + st[1] + ';color:' + st[2] + '">' + st[0] + '</span></div>' +
     '<div style="height:12px;background:var(--pill);border-radius:6px;overflow:hidden"><div style="width:' + Math.min(100, Math.round(ratio * 100)) + '%;height:100%;background:' + barc + ';border-radius:6px"></div></div>' +
-    '<div class="row" style="justify-content:space-between;font-size:13px"><button data-act="sheet" data-s="limit" style="border:0;background:none;color:var(--sub);font-size:13px;min-height:44px;padding:0;text-decoration:underline">Batas ' + rp(lim) + ' (ubah)</button><span style="font-weight:700;color:' + (ratio > 1 ? '#D9381E' : '#14633A') + '">' + (ratio > 1 ? 'Lewat ' + rp(spent - lim) : 'Sisa ' + rp(lim - spent)) + '</span></div>';
-  if (wk.length) h += '<div class="col g4" style="border-top:1.5px solid var(--pill);padding-top:8px">' + wk.map(x => '<div class="row g8" style="justify-content:space-between;min-height:44px;font-size:14px"><span style="flex:1;min-width:0">' + esc(x.note || 'Jajan') + ' <span class="sub">' + esc(shortD(x.date)) + '</span></span><b>' + rp(x.amount) + '</b><button data-act="delspd" data-id="' + esc(x.id) + '" aria-label="Hapus catatan" style="width:44px;height:44px;border:0;background:none;color:var(--sub);font-size:20px">×</button></div>').join('') + '</div>';
-  else h += '<div class="sub">Belum ada jajan tercatat minggu ini.</div>';
-  return h + '</div></div>';
+    '<div class="row" style="justify-content:space-between;font-size:14px"><span>Terpakai <b>' + rp(spent) + '</b></span><span class="sub" style="font-size:13px">dari ' + rp(lim) + '</span></div>' +
+    (left >= 0 ? '<div style="font-size:17px"><b>Sisa ' + rp(left) + '</b> <span class="sub" style="font-size:13px">· ' + (daysLeft > 1 ? daysLeft + ' hari lagi, sekitar ' + rp(Math.floor(left / daysLeft / 1000) * 1000) + '/hari' : 'hari terakhir minggu ini') + '</span></div>'
+      : '<div style="font-size:17px;color:#8A1F10"><b>Lewat ' + rp(-left) + '</b> <span class="sub" style="font-size:13px">· tahan dulu sampai Senin</span></div>');
+  if (spent > 0) h += '<div style="background:var(--pill);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45">Waktu gajian, sisihkan <b>' + rp(spent) + '</b> untuk bayar paylater jajan. Jangan dipakai belanja lain.</div>';
+  h += '<div class="row" style="justify-content:space-between;gap:8px"><button data-act="sheet" data-s="limit" class="lnk" style="padding-left:0;font-size:13px">Sen–Min · ' + rp(perDay) + '/hari (ubah)</button><button class="btn ink-lime" data-act="new" style="flex:none;height:44px">+ Jajan</button></div>';
+  if (wk.length) {
+    h += '<button class="lnk" data-act="jjtog" aria-expanded="' + open + '" style="align-self:flex-start;padding-left:0;font-size:13px">' + wk.length + ' catatan · ' + (open ? 'tutup' : 'lihat') + '</button>';
+    if (open) h += '<div class="col g4" style="border-top:1.5px solid var(--pill);padding-top:8px">' + wk.map(x => '<div class="row g8" style="justify-content:space-between;min-height:44px;font-size:14px"><span style="flex:1;min-width:0">' + esc(x.note || 'Jajan') + ' <span class="sub">' + esc(shortD(x.date)) + (x.app ? ' · ' + esc(appOf(x.app).name) : ' · tunai') + '</span></span><b>' + rp(x.amount) + '</b><button data-act="delspd" data-id="' + esc(x.id) + '" aria-label="Hapus dari jatah jajan" style="width:44px;height:44px;border:0;background:none;color:var(--sub);font-size:20px">×</button></div>').join('') + '<button class="lnk" data-act="sheet" data-s="spd" style="align-self:flex-start;padding-left:0;font-size:13px">+ Catat jajan tunai</button></div>';
+  } else h += '<button class="lnk" data-act="sheet" data-s="spd" style="align-self:flex-start;padding-left:0;font-size:13px">+ Catat jajan tunai</button>';
+  return h + '</div>';
 }
 
 function trenData() {
@@ -1090,9 +1140,10 @@ function openSheet(type, id) {
   if (type === 'pin') { d.p0 = ''; d.p1 = ''; d.p2 = ''; }
   if (type === 'cekbeli') { d.per = ''; d.n = 3; d.note = ''; }
   if (type === 'alloc') { d.gaji = ui.allocGaji || 0; d.groups = allocGroups(); d.alloc = {}; d.alloc = allocSuggest(d); }
-  if (type === 'inc') { d.amount = ''; d.date = todayISO(); }
+  if (type === 'inc') { d.amount = ''; d.date = todayISO(); d.adv = false; d.cut = true; }
+  if (type === 'reimbsh') { d.src = ui.rsrc || 'bill'; d.mode = 'all'; d.amount = ''; }
   if (type === 'spd') { d.amount = ''; d.note = ''; d.date = todayISO(); }
-  if (type === 'limit') { d.amount = fmtNum(s.limit); }
+  if (type === 'limit') { d.amount = fmtNum(Math.round(s.limit / 7)); }
   if (type === 'pesan') { d.personId = id; d.items = ui.tagihItems || []; d.text = tagihMsg(id, d.items); }
   ui.sheet = d; clearTimeout(toastT); $('#toast').innerHTML = ''; drawSheet();
 }
@@ -1155,11 +1206,23 @@ function drawSheet() {
     h = sheetHead(d.id ? 'Ubah pengingat' : 'Tambah pengingat') + '<div class="field"><label for="sh-days">Berapa hari sebelum jatuh tempo?</label><input id="sh-days" class="inp" inputmode="numeric" data-bind="shdays" value="' + esc(d.days) + '"><div class="sub" style="font-size:12px">Isi 0 untuk pengingat di hari jatuh tempo.</div></div>' + err +
       '<button class="btn full ink-lime" data-act="saverem">Simpan</button>' + (d.id ? '<button class="btn danger" data-act="delrem" style="height:48px">Hapus pengingat</button>' : '');
   } else if (d.type === 'inc') {
-    h = sheetHead('Catat gajian') + amtField('Gajian yang diterima', d.amount) + '<div class="field"><label for="sh-date">Tanggal</label><input id="sh-date" class="inp" type="date" data-bind="shdate" value="' + esc(d.date) + '"></div>' + err + '<button class="btn full ink-lime" data-act="saveinc">Simpan</button>';
+    const pa = advLeft(), fa = advFirst(), cutOn = pa > 0 && !d.adv && d.cut;
+    h = sheetHead('Catat gajian') + (pa > 0 && !d.adv ? '<div class="heldnote"><b>Gajian kali ini dipotong ' + rp(pa) + '.</b> Kamu sudah ambil duluan' + (fa ? ' tanggal ' + esc(shortD(fa.date)) : '') + '.</div>' : '') +
+      amtField(cutOn ? 'Gajian penuh' : d.adv ? 'Yang kamu ambil duluan' : 'Gajian yang diterima', d.amount) + '<div id="incres">' + incCut(d) + '</div>' +
+      '<div class="field"><label for="sh-date">Tanggal</label><input id="sh-date" class="inp" type="date" data-bind="shdate" value="' + esc(d.date) + '"></div>' +
+      (pa > 0 ? '<button class="row g10 rowbtn" data-act="inctog" data-id="cut" role="switch" aria-checked="' + !!d.cut + '" style="justify-content:space-between;min-height:48px;text-align:left"><span class="col" style="gap:2px"><b style="font-size:14px">Potong yang diambil duluan</b><span class="sub" style="font-size:12px">Matikan kalau kali ini belum dipotong</span></span>' + swHTML(d.cut && !d.adv) + '</button>' : '') +
+      '<button class="row g10 rowbtn" data-act="inctog" data-id="adv" role="switch" aria-checked="' + !!d.adv + '" style="justify-content:space-between;min-height:48px;text-align:left"><span class="col" style="gap:2px"><b style="font-size:14px">Ambil duluan</b><span class="sub" style="font-size:12px">Nanti dipotong dari gajian berikutnya</span></span>' + swHTML(d.adv) + '</button>' +
+      err + '<button class="btn full ink-lime" data-act="saveinc">Simpan</button>';
+  } else if (d.type === 'reimbsh') {
+    const x = Store.docs.get(d.src + '-' + d.id); if (!x) { closeSheet(); return; }
+    const p = personOf(x.personId), full = fullClaim(x), got = gotAmt(x);
+    h = sheetHead(p.name + ' bayar berapa?') + '<div class="sub" style="font-size:13px;line-height:1.45">' + esc(appOf(x.appId).name) + ' · total ' + rp(full) + (got > 0 ? '. Sudah bayar ' + rp(got) + ', kurang ' + rp(full - got) : '') + '.</div>' +
+      '<div class="seg" style="grid-template-columns:1fr 1fr"><button class="' + (d.mode !== 'part' ? 'on' : '') + '" data-act="rmode" data-id="all">Semua</button><button class="' + (d.mode === 'part' ? 'on' : '') + '" data-act="rmode" data-id="part">Sebagian</button></div>' +
+      (d.mode === 'part' ? amtField('Jumlah yang dibayar ke kamu', d.amount) : '<div class="sub" style="font-size:13px">' + esc(p.name) + ' sudah bayar ' + rp(full - got) + ' ke kamu.</div>') + err + '<button class="btn full ink-lime" data-act="savereimb">Simpan</button>';
   } else if (d.type === 'spd') {
     h = sheetHead('Catat jajan') + amtField('Berapa?', d.amount) + '<div class="field"><label for="sh-note">Untuk apa (opsional)</label><input id="sh-note" class="inp" data-bind="shnote" maxlength="40" value="' + esc(d.note) + '" placeholder="Contoh: Bakmi goreng"></div><div class="field"><label for="sh-date">Tanggal</label><input id="sh-date" class="inp" type="date" data-bind="shdate" value="' + esc(d.date) + '"></div>' + err + '<button class="btn full ink-lime" data-act="savespd">Simpan</button>';
   } else if (d.type === 'limit') {
-    h = sheetHead('Batas jajan mingguan') + amtField('Batas per minggu', d.amount) + err + '<button class="btn full ink-lime" data-act="savelimit">Simpan</button>';
+    h = sheetHead('Jatah jajan') + amtField('Jatah per hari', d.amount) + '<div class="sub" style="font-size:13px">Seminggu jadi ' + rp(digits(d.amount) * 7) + '.</div>' + err + '<button class="btn full ink-lime" data-act="savelimit">Simpan</button>';
   } else if (d.type === 'monthpick') {
     const cur = todayISO().slice(0, 7), ms = [0, 1, 2, 3, 4, 5, 6].map(n => shiftMonthKey(cur, n));
     h = sheetHead('Pilih bulan') + '<div class="col g8">' + ms.map(m => { const md = monthData(m); return '<button class="row g12" data-act="setmonth" data-id="' + m + '" style="min-height:56px;border-radius:16px;padding:8px 14px;justify-content:space-between;text-align:left;width:100%;' + (ui.bmonth === m ? 'border:2px solid var(--ink);background:var(--pill)' : 'border:1.5px solid var(--line);background:#fff') + '"><span class="col g4"><b>' + esc(MONF[+m.slice(5) - 1]) + ' ' + m.slice(0, 4) + '</b><span class="sub">' + (md.othSum > 0 ? 'Talangan ' + rp(md.othSum) : (md.items.length ? md.items.length + ' tagihan' : 'Belum ada tagihan')) + '</span></span><span class="amt">' + rp(md.mineSum) + '</span></button>'; }).join('') + '</div><div class="sub" style="font-size:12px;line-height:1.4">Angka besar adalah punyamu. Bulan yang belum datang hanya berisi cicilan tetap dan tagihan yang sudah kamu catat.</div>';
@@ -1168,7 +1231,7 @@ function drawSheet() {
     const app = appOf(b.appId), p = personOf(b.personId), other = !isMe(b.personId), chip = dueChip(b), direct = other && d.payer === 'other';
     const parts = []; if (other && b.paid > 0) { if (fronted(b) > 0) parts.push('kamu ' + rp(fronted(b))); if ((b.paidOther || 0) > 0) parts.push(esc(p.name) + ' ' + rp(b.paidOther)); }
     h = sheetHead(app.name) + '<div class="row g12">' + tile(app, 48) + '<div class="col g4" style="flex:1;min-width:0"><span class="bname">' + esc(b.note || billLabel(b)) + '</span><span class="sub">' + (b.note ? esc(billLabel(b)) + ' · ' : '') + 'Jatuh tempo ' + esc(shortD(b.due)) + '</span></div><span class="cd ' + chip.c + '">' + chip.t + '</span></div>' +
-      '<div class="row" style="justify-content:space-between"><span class="row g8">' + personTag(p) + (other ? '<span class="tag" style="' + (b.reimbursed ? 'background:#DDF5E3;color:#14633A' : 'background:#FFE0F0;color:#8A1F57') + '">' + (b.reimbursed ? 'Sudah diganti' : 'Belum diganti') + '</span>' : '') + '</span><span class="disp" style="font-size:22px">' + rp(remaining(b)) + '</span></div>' +
+      '<div class="row" style="justify-content:space-between"><span class="row g8">' + personTag(p) + (other ? payTag(b) : '') + '</span><span class="disp" style="font-size:22px">' + rp(remaining(b)) + '</span></div>' +
       (b.paid > 0 ? '<div class="sub" style="line-height:1.4">Sudah dibayar ' + rp(b.paid) + ' dari ' + rp(b.amount) + (parts.length ? '. Dibayar oleh ' + parts.join(', ') + '.' : '') + '</div>' : '') +
       (other ? payerSeg(d, p, 'Siapa yang bayar ke ' + app.name + '?', 'Aku dulu, nanti diganti', p.name + ' bayar langsung') : '') +
       '<button class="btn full ink-lime" data-act="billpay">' + (direct ? 'Tandai lunas dan sudah diganti' : 'Tandai lunas') + '</button>' +
@@ -1432,9 +1495,25 @@ const A = {
   },
   reimb: t => {
     if (!guard()) return; const src = t.dataset.src, id = t.dataset.id, key = src + '-' + id, cur = Store.docs.get(key); if (!cur) return;
-    const prev = Object.assign({}, cur); put(key, Object.assign({}, cur, { reimbursed: !cur.reimbursed })); derive(); render();
-    toast(cur.reimbursed ? 'Dikembalikan ke belum diganti.' : 'Ditandai sudah diganti.', 'Urungkan', () => { put(key, prev); derive(); render(); });
+    if (cur.reimbursed) {
+      const prev = Object.assign({}, cur), nb = Object.assign({}, cur, { reimbursed: false }); delete nb.got; put(key, nb); derive(); render();
+      toast('Dikembalikan ke belum bayar.', 'Urungkan', () => { put(key, prev); derive(); render(); }); return;
+    }
+    ui.rsrc = src; openSheet('reimbsh', id);
   },
+  rmode: t => { ui.sheet.mode = t.dataset.id; ui.sheet.err = ''; drawSheet(); },
+  savereimb: () => {
+    const d = ui.sheet, key = d.src + '-' + d.id, cur = Store.docs.get(key); if (!cur) return closeSheet();
+    const full = fullClaim(cur), got = gotAmt(cur), prev = Object.assign({}, cur), nb = Object.assign({}, cur), name = personOf(cur.personId).name;
+    if (d.mode === 'part') { const n = digits(d.amount); if (n <= 0) { d.err = 'Isi jumlahnya.'; return drawSheet(); } const ng = got + n; if (ng >= full) { nb.reimbursed = true; delete nb.got; } else nb.got = ng; }
+    else { nb.reimbursed = true; delete nb.got; }
+    if (d.src === 'bill') logPush(nb, 'reimb', nb.reimbursed ? full - got : nb.got - got, { by: name });
+    put(key, nb); derive(); closeSheet(); render();
+    toast(nb.reimbursed ? name + ' sudah bayar semua.' : name + ' bayar ' + rp(nb.got - got) + '. Kurang ' + rp(full - nb.got) + '.', 'Urungkan', () => { put(key, prev); derive(); render(); });
+  },
+  inctog: t => { const d = ui.sheet, k = t.dataset.id; d[k] = !d[k]; drawSheet(); },
+  qjj: () => { ui.q.jj = ui.q.jj === false; render(); },
+  jjtog: () => { ui.jjOpen = !ui.jjOpen; render(); },
   reimball: t => {
     if (!guard()) return; const prevs = [];
     claims().filter(c => c.personId === t.dataset.id).forEach(c => { const key = c.src + '-' + c.id, cur = Store.docs.get(key); if (cur) { prevs.push([key, Object.assign({}, cur)]); put(key, Object.assign({}, cur, { reimbursed: true })); } });
@@ -1486,9 +1565,11 @@ const A = {
       put('bill-' + id, b); undo = () => del('bill-' + id); recAdd({ id: 'bill-' + id, mode: 'new', amt: b.amount, label: appOf(q.appId).name + who0(q) + ' ' + rp(b.amount) + (p.kind === 'cicil' ? ' x3' : '') });
     }
     try { localStorage.setItem('nyicil-lastapp', q.appId); } catch (e) {}
+    let sid = null;
+    if (isMe(q.personId) && q.jj !== false) { sid = uid(); put('spd-' + sid, { kind: 'spd', id: sid, amount: p.amt, note: note, date: todayISO(), app: q.appId }); }
     derive();
     const msg = 'Tersimpan ' + rp(p.kind === 'cicil' ? p.per : p.amt) + (p.kind === 'cicil' ? ' per bulan.' : '.');
-    const un = () => { undo(); derive(); render(); };
+    const un = () => { undo(); if (sid) del('spd-' + sid); derive(); render(); };
     if (more) { ui.q = Object.assign(newQuick(), { appId: q.appId, personId: q.personId, kind: q.kind }); render(); window.scrollTo(0, 0); toast(msg + ' Isi berikutnya.', 'Urungkan', un); return; }
     ui.q = null; ui.draft = null; go('tagihan'); toast(msg, 'Urungkan', un);
   },
@@ -1558,7 +1639,14 @@ const A = {
   delrem: () => { S.settings.reminders = S.settings.reminders.filter(r => r.id !== ui.sheet.id); if (saveSettings()) { closeSheet(); render(); } },
   saveinc: () => {
     const d = ui.sheet, n = digits(d.amount); if (n <= 0) { d.err = 'Isi nominalnya.'; return drawSheet(); } if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) { d.err = 'Isi tanggalnya.'; return drawSheet(); }
-    const id = uid(); put('inc-' + id, { kind: 'inc', id, amount: n, date: d.date }); derive(); closeSheet(); render(); toast('Gajian tercatat.'); ui.allocGaji = n; if (allocGroups().length) openSheet('alloc');
+    const id = uid(); let got = n, cutT = 0;
+    if (d.adv) put('inc-' + id, { kind: 'inc', id, amount: n, date: d.date, adv: true });
+    else {
+      if (advLeft() > 0 && d.cut) { let left = n; S.inc.filter(x => x.adv && (x.cutDone || 0) < x.amount).forEach(x => { if (left <= 0) return; const r = x.amount - (x.cutDone || 0), c = Math.min(r, left); left -= c; cutT += c; put('inc-' + x.id, Object.assign({}, Store.docs.get('inc-' + x.id), { cutDone: (x.cutDone || 0) + c })); }); got = n - cutT; }
+      if (got > 0) put('inc-' + id, Object.assign({ kind: 'inc', id, amount: got, date: d.date }, cutT ? { full: n, cut: cutT } : {}));
+    }
+    derive(); closeSheet(); render(); toast(d.adv ? 'Tercatat. Nanti dipotong dari gajian berikutnya.' : cutT ? 'Gajian tercatat ' + rp(got) + ' (dipotong ' + rp(cutT) + ').' : 'Gajian tercatat.');
+    if (!d.adv && got > 0) { ui.allocGaji = got; if (allocGroups().length) openSheet('alloc'); }
   },
   delinc: t => { if (!guard()) return; const id = t.dataset.id, prev = Object.assign({}, Store.docs.get('inc-' + id)); del('inc-' + id); derive(); render(); toast('Catatan gajian dihapus.', 'Urungkan', () => { put('inc-' + id, prev); derive(); render(); }); },
   savespd: () => {
@@ -1566,7 +1654,7 @@ const A = {
     const id = uid(); put('spd-' + id, { kind: 'spd', id, amount: n, note: d.note.trim(), date: d.date }); derive(); closeSheet(); render(); toast('Jajan tercatat.');
   },
   delspd: t => { if (!guard()) return; const id = t.dataset.id, prev = Object.assign({}, Store.docs.get('spd-' + id)); del('spd-' + id); derive(); render(); toast('Catatan jajan dihapus.', 'Urungkan', () => { put('spd-' + id, prev); derive(); render(); }); },
-  savelimit: () => { const n = digits(ui.sheet.amount); if (n <= 0) { ui.sheet.err = 'Isi nominalnya.'; return drawSheet(); } S.settings.limit = n; if (saveSettings()) { closeSheet(); render(); } },
+  savelimit: () => { const n = digits(ui.sheet.amount); if (n <= 0) { ui.sheet.err = 'Isi nominalnya.'; return drawSheet(); } S.settings.limit = n * 7; if (saveSettings()) { closeSheet(); render(); } },
   histsheet: t => openSheet('hist', t.dataset.id),
   delhist: () => { if (!guard()) return; const id = ui.sheet.id, prev = Object.assign({}, Store.docs.get('hist-' + id)); del('hist-' + id); derive(); closeSheet(); render(); toast('Catatan dihapus.', 'Urungkan', () => { put('hist-' + id, prev); derive(); render(); }); },
   ics: async () => {
@@ -1614,7 +1702,7 @@ document.addEventListener('input', e => {
   else if (b === 'shmsg') ui.sheet.text = t.value;
   else if (b === 'cpokok') { ui.draft.cpokok = fmtMoney(); const e = $('#calcres'); if (e) e.innerHTML = calcText(ui.draft); }
   else if (b === 'crate') { ui.draft.crate = t.value; const e = $('#calcres'); if (e) e.innerHTML = calcText(ui.draft); }
-  else if (b === 'shamt') ui.sheet.amount = fmtMoney();
+  else if (b === 'shamt') { ui.sheet.amount = fmtMoney(); const e = $('#incres'); if (e) e.innerHTML = incCut(ui.sheet); }
   else if (b === 'shimp') ui.sheet.text = t.value;
   else if (b === 'gpamt') { ui.sheet.amount = fmtMoney(); const e = $('#gpres'); if (e) e.innerHTML = gPrev(ui.sheet); }
   else if (b === 'cekper') { ui.sheet.per = fmtMoney(); const e = $('#cekres'); if (e) e.innerHTML = cekHTML(ui.sheet); }
@@ -1695,8 +1783,8 @@ function buildICS(onlyId) {
 /* ===== render ===== */
 function navHTML() {
   const r = ui.route === 'rekap' ? 'piutang' : ui.route === 'sisa' ? 'duit' : ui.route, on = x => r === x;
-  const it = (k, label, ic) => '<button class="nv ' + (on(k) ? 'on' : '') + '" data-act="go" data-r="' + k + '"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ic + '</svg><span>' + label + '</span></button>';
-  return it('tagihan', 'Tagihan', ICON.list) + it('piutang', 'Piutang', ICON.people) +
+  const it = (k, label, ic, dot) => '<button class="nv ' + (on(k) ? 'on' : '') + '" data-act="go" data-r="' + k + '"' + (dot ? ' aria-label="' + label + ', ada yang belum bayar"' : '') + '><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ic + '</svg><span>' + label + '</span>' + (dot ? '<i class="nvdot" aria-hidden="true"></i>' : '') + '</button>';
+  return it('tagihan', 'Tagihan', ICON.list) + it('piutang', 'Piutang', ICON.people, claims().length > 0) +
     '<button class="plus" data-act="new" aria-label="Tambah tagihan"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#C8F547" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>' +
     it('duit', 'Duit', ICON.wallet) + it('riwayat', 'Riwayat', ICON.clock);
 }
