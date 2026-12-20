@@ -221,7 +221,7 @@ button.tnode{background:none;border:0;color:inherit;padding:0;cursor:pointer;fon
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <script src="config.js?v=20261208b"></script>
-<script>window.NYICIL_BUILD="1797763130";</script></head>
+<script>window.NYICIL_BUILD="1797763336";</script></head>
 <body>
 <div id="app"><div id="banner"></div><main id="view"></main></div>
 <nav id="nav"><div id="navin"></div></nav>
@@ -823,7 +823,10 @@ function vRekap() {
   const p = S.settings.people.find(x => x.id === ui.recapP);
   if (!p) { ui.route = 'piutang'; return vPiutang(); }
   const cur = todayISO().slice(0, 7); if (!ui.recapM) ui.recapM = cur;
-  const mk = ui.recapM, months = [-1, 0, 1, 2, 3, 4, 5].map(n => shiftMonthKey(cur, n)), rows = recapRows(p.id, mk);
+  let months = [-1, 0, 1, 2, 3, 4, 5].map(n => shiftMonthKey(cur, n)).filter(m => recapRows(p.id, m).length);
+  if (!months.length) months = [cur];
+  if (!months.includes(ui.recapM)) ui.recapM = months.includes(cur) ? cur : months.find(m => m > cur) || months[0];
+  const mk = ui.recapM, rows = recapRows(p.id, mk);
   const total = rows.reduce((s, r) => s + r.amount, 0), paid = rows.reduce((s, r) => s + (r.reimbursed ? r.amount : Math.min(r.amount, r.got || 0)), 0), claimable = rows.filter(r => r.src && !r.reimbursed);
   let h = subHeader('Rekap ' + p.name, 'piutang') + '<div class="pg" style="margin-top:14px">';
   h += '<div class="row g12">' + avatar(p, 56) + '<div class="col g4"><span class="sub">Semua tagihan yang dipakai ' + esc(p.name) + '</span></div></div>';
