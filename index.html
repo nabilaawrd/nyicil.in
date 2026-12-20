@@ -221,7 +221,7 @@ button.tnode{background:none;border:0;color:inherit;padding:0;cursor:pointer;fon
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <script src="config.js?v=20261208b"></script>
-<script>window.NYICIL_BUILD="1797763067";</script></head>
+<script>window.NYICIL_BUILD="1797763130";</script></head>
 <body>
 <div id="app"><div id="banner"></div><main id="view"></main></div>
 <nav id="nav"><div id="navin"></div></nav>
@@ -828,7 +828,7 @@ function vRekap() {
   let h = subHeader('Rekap ' + p.name, 'piutang') + '<div class="pg" style="margin-top:14px">';
   h += '<div class="row g12">' + avatar(p, 56) + '<div class="col g4"><span class="sub">Semua tagihan yang dipakai ' + esc(p.name) + '</span></div></div>';
   h += '<div class="chips" style="flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:0 20px">' + months.map(m => '<button class="chip ' + (mk === m ? 'on' : '') + '" style="flex:none" data-act="rmonth" data-id="' + m + '">' + esc(MON[+m.slice(5) - 1] + (m.slice(0, 4) !== cur.slice(0, 4) && m.slice(5) === '01' ? ' ' + m.slice(0, 4) : '')) + '</button>').join('') + '</div>';
-  h += '<div class="card big col g10"><div class="sub" style="font-size:13px">Total ' + esc(MONF[+mk.slice(5) - 1]) + ' ' + mk.slice(0, 4) + '</div><div class="disp" style="font-size:34px;line-height:1.1">' + rp(total) + '</div><div class="grid2"><div style="background:#DDF5E3;border-radius:16px;padding:12px"><div style="font-size:11px;color:#14633A">Sudah bayar</div><div class="disp" style="font-size:16px;color:#14633A">' + rp(paid) + '</div></div><div style="background:#FFE0F0;border-radius:16px;padding:12px"><div style="font-size:11px;color:#8A1F57">Belum bayar</div><div class="disp" style="font-size:16px;color:#8A1F57">' + rp(total - paid) + '</div></div></div></div>';
+  h += '<div class="card big col g10"><div class="sub" style="font-size:13px">' + (total - paid > 0 ? 'Belum bayar ke kamu · ' : 'Semua sudah bayar · ') + esc(MONF[+mk.slice(5) - 1]) + ' ' + mk.slice(0, 4) + '</div><div class="disp" style="font-size:34px;line-height:1.1">' + rp(total - paid) + '</div><div class="sub" style="font-size:13px;line-height:1.45">Total ' + esc(p.name) + ' bulan ini ' + rp(total) + (paid > 0 ? ', sudah bayar <b style="color:#14633A">' + rp(paid) + '</b>' : '') + '</div></div>';
   if (!rows.length) h += '<div class="card sub" style="text-align:center;line-height:1.5">Tidak ada tagihan ' + esc(p.name) + ' di bulan ini.</div>';
   rows.forEach(r => {
     const app = appOf(r.appId);
