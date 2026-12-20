@@ -221,7 +221,7 @@ button.tnode{background:none;border:0;color:inherit;padding:0;cursor:pointer;fon
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <script src="config.js?v=20261208b"></script>
-<script>window.NYICIL_BUILD="1797762730";</script></head>
+<script>window.NYICIL_BUILD="1797762958";</script></head>
 <body>
 <div id="app"><div id="banner"></div><main id="view"></main></div>
 <nav id="nav"><div id="navin"></div></nav>
@@ -658,8 +658,8 @@ function weekBuckets(n) {
 const rangeLabel = (a, b) => { const x = parseD(a), y = parseD(b); return x.getMonth() === y.getMonth() ? x.getDate() + '–' + y.getDate() + ' ' + MON[y.getMonth()] : x.getDate() + ' ' + MON[x.getMonth()] + '–' + y.getDate() + ' ' + MON[y.getMonth()]; };
 function recapRows(pid, mk) {
   const cur = todayISO().slice(0, 7), out = [];
-  occs(mk + '-01', eom(mk), mk === cur).filter(o => o.personId === pid).forEach(o => out.push({ src: o.real ? 'bill' : null, id: o.id, kind: o.real ? 'open' : 'proj', appId: o.appId, note: o.note || '', label: billLabel(o), amount: o.real ? owed(o) : remaining(o), date: o.due, reimbursed: !!o.reimbursed, late: o.real && o.due < todayISO() && remaining(o) > 0, o }));
-  S.hist.filter(h => h.personId === pid && monthKey(h.date) === mk).forEach(h => out.push({ src: 'hist', id: h.id, kind: 'done', appId: h.appId, note: h.note || '', label: h.label, amount: h.claim != null ? h.claim : h.amount, date: h.date, reimbursed: !!h.reimbursed, late: false }));
+  occs(mk + '-01', eom(mk), mk === cur).filter(o => o.personId === pid).forEach(o => out.push({ src: o.real ? 'bill' : null, id: o.id, kind: o.real ? 'open' : 'proj', appId: o.appId, note: o.note || '', label: billLabel(o), amount: o.real ? owed(o) : remaining(o), date: o.due, reimbursed: !!o.reimbursed, got: o.real ? gotAmt(o) : 0, x: o, late: o.real && o.due < todayISO() && remaining(o) > 0, o }));
+  S.hist.filter(h => h.personId === pid && monthKey(h.date) === mk).forEach(h => out.push({ src: 'hist', id: h.id, kind: 'done', appId: h.appId, note: h.note || '', label: h.label, amount: h.claim != null ? h.claim : h.amount, date: h.date, reimbursed: !!h.reimbursed, got: gotAmt(h), x: h, late: false }));
   return out.sort((a, b) => a.date < b.date ? -1 : 1);
 }
 function tagihMsg(pid, items) {
@@ -824,16 +824,16 @@ function vRekap() {
   if (!p) { ui.route = 'piutang'; return vPiutang(); }
   const cur = todayISO().slice(0, 7); if (!ui.recapM) ui.recapM = cur;
   const mk = ui.recapM, months = [shiftMonthKey(cur, -1), cur, shiftMonthKey(cur, 1)], rows = recapRows(p.id, mk);
-  const total = rows.reduce((s, r) => s + r.amount, 0), paid = rows.filter(r => r.reimbursed).reduce((s, r) => s + r.amount, 0), claimable = rows.filter(r => r.src && !r.reimbursed);
+  const total = rows.reduce((s, r) => s + r.amount, 0), paid = rows.reduce((s, r) => s + (r.reimbursed ? r.amount : Math.min(r.amount, r.got || 0)), 0), claimable = rows.filter(r => r.src && !r.reimbursed);
   let h = subHeader('Rekap ' + p.name, 'piutang') + '<div class="pg" style="margin-top:14px">';
   h += '<div class="row g12">' + avatar(p, 56) + '<div class="col g4"><span class="sub">Semua tagihan yang dipakai ' + esc(p.name) + '</span></div></div>';
   h += '<div class="chips">' + months.map(m => '<button class="chip ' + (mk === m ? 'on' : '') + '" data-act="rmonth" data-id="' + m + '">' + esc(MON[+m.slice(5) - 1] + (m.slice(0, 4) !== cur.slice(0, 4) ? ' ' + m.slice(0, 4) : '')) + '</button>').join('') + '</div>';
-  h += '<div class="card big col g10"><div class="sub" style="font-size:13px">Total ' + esc(MONF[+mk.slice(5) - 1]) + ' ' + mk.slice(0, 4) + '</div><div class="disp" style="font-size:34px;line-height:1.1">' + rp(total) + '</div><div class="grid2"><div style="background:#DDF5E3;border-radius:16px;padding:12px"><div style="font-size:11px;color:#14633A">Sudah diganti</div><div class="disp" style="font-size:16px;color:#14633A">' + rp(paid) + '</div></div><div style="background:#FFE0F0;border-radius:16px;padding:12px"><div style="font-size:11px;color:#8A1F57">Belum diganti</div><div class="disp" style="font-size:16px;color:#8A1F57">' + rp(total - paid) + '</div></div></div></div>';
+  h += '<div class="card big col g10"><div class="sub" style="font-size:13px">Total ' + esc(MONF[+mk.slice(5) - 1]) + ' ' + mk.slice(0, 4) + '</div><div class="disp" style="font-size:34px;line-height:1.1">' + rp(total) + '</div><div class="grid2"><div style="background:#DDF5E3;border-radius:16px;padding:12px"><div style="font-size:11px;color:#14633A">Sudah bayar</div><div class="disp" style="font-size:16px;color:#14633A">' + rp(paid) + '</div></div><div style="background:#FFE0F0;border-radius:16px;padding:12px"><div style="font-size:11px;color:#8A1F57">Belum bayar</div><div class="disp" style="font-size:16px;color:#8A1F57">' + rp(total - paid) + '</div></div></div></div>';
   if (!rows.length) h += '<div class="card sub" style="text-align:center;line-height:1.5">Tidak ada tagihan ' + esc(p.name) + ' di bulan ini.</div>';
   rows.forEach(r => {
     const app = appOf(r.appId);
     const chip = r.kind === 'open' ? (function () { const c = dueChip({ due: r.date }); return '<span class="cd ' + c.c + '">' + c.t + '</span>'; })() : r.kind === 'done' ? '<span class="cd ok">Sudah dibayar</span>' : '<span class="cd" style="background:var(--pill);color:var(--pillink)">Perkiraan</span>';
-    const st = r.src ? '<button class="tag chipbtn" style="' + (r.reimbursed ? 'background:#DDF5E3;color:#14633A' : 'background:#FFE0F0;color:#8A1F57') + '" data-act="reimb" data-src="' + r.src + '" data-id="' + esc(r.id) + '">' + (r.reimbursed ? 'Sudah bayar' : 'Belum bayar') + '</button>' : '';
+    const st = r.src ? payTag(r.x, r.src) : '';
     h += '<div class="card col g10" style="' + (r.late ? 'border:2px solid var(--red)' : '') + '"><div class="row g12">' + tile(app, 44) + '<div class="col" style="flex:1;min-width:0;gap:2px"><span class="bname">' + esc(app.name) + '</span><span class="sub ell">' + esc((r.note ? r.note + ' · ' : '') + r.label) + ' · ' + esc(shortD(r.date)) + '</span></div><span class="amt">' + rp(r.amount) + '</span></div><div class="row g8" style="flex-wrap:wrap">' + chip + st + '</div></div>';
   });
   if (claimable.length) h += '<button class="btn ink-lime full" data-act="tagih" data-id="' + esc(p.id) + '" data-m="' + mk + '">Kirim pesan tagih</button><button class="btn alt full" data-act="reimbmonth" data-id="' + esc(p.id) + '" data-m="' + mk + '" style="height:48px">Tandai semua sudah diganti</button>';
