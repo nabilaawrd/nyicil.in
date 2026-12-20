@@ -221,7 +221,7 @@ button.tnode{background:none;border:0;color:inherit;padding:0;cursor:pointer;fon
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <script src="config.js?v=20261208b"></script>
-<script>window.NYICIL_BUILD="1797703549";</script></head>
+<script>window.NYICIL_BUILD="1797762730";</script></head>
 <body>
 <div id="app"><div id="banner"></div><main id="view"></main></div>
 <nav id="nav"><div id="navin"></div></nav>
@@ -811,8 +811,8 @@ function vPiutang() {
     h += '<div class="card col g10" style="padding:14px;background:' + tint(personCol(p.id), .84) + '"><button class="row g12 rowbtn" data-act="ptog" data-id="' + esc(p.id) + '" aria-expanded="' + open + '" style="min-height:44px">' + avatar(p, 40) + '<span class="bname" style="flex:1;min-width:0;text-align:left">' + esc(p.name) + '</span><span class="disp" style="font-size:17px">' + rp(r.sum) + '</span><span style="display:inline-flex;transform:rotate(' + (open ? 180 : 0) + 'deg)">' + CHEV + '</span></button>' +
       '<div class="row g8" style="justify-content:space-between;align-items:center"><span style="min-width:0">' + st + '</span><button class="lunasbtn tgbtn" data-act="tagih" data-id="' + esc(p.id) + '">Tagih</button></div>';
     if (open) {
-      h += '<div class="isi">' + r.items.map(c => { const app = appOf(c.appId); return '<div class="ir"><span style="min-width:0"><b>' + esc(app.name) + (c.note ? ' · ' + esc(c.note) : '') + '</b><small>' + esc(c.label) + ' · ' + esc(shortD(c.date)) + (c.late ? ' · telat' : '') + (c.age != null ? ' · ' + c.age + ' hari lalu' : '') + '</small></span><span class="row g8"><span class="am">' + rp(c.amount) + '</span><button class="lunasbtn" style="height:32px;padding:0 10px;font-size:12px" data-act="reimb" data-src="' + c.src + '" data-id="' + esc(c.id) + '">Sudah</button></span></div>'; }).join('') + '</div>' +
-        '<div class="row g8" style="justify-content:space-between"><button class="lnk" data-act="recap" data-id="' + esc(p.id) + '" style="padding-left:0">Rekap per bulan</button><button class="lunasbtn" data-act="reimball" data-id="' + esc(p.id) + '">Sudah diganti semua</button></div>';
+      h += '<div class="isi">' + r.items.map(c => { const app = appOf(c.appId), x = Store.docs.get(c.src + '-' + c.id), g = x ? gotAmt(x) : 0; return '<div class="ir"><span style="min-width:0"><b>' + esc(c.note || app.name) + '</b><small>' + esc((c.note ? app.name + ' · ' : '') + shortD(c.date)) + (c.late ? ' · telat' : '') + (c.age != null ? ' · ' + c.age + ' hari lalu' : '') + '</small>' + (g > 0 ? '<small style="color:#7A5600;font-weight:700">Sudah bayar ' + rp(g) + '</small>' : '') + '</span><span class="col" style="align-items:flex-end;gap:6px;flex:none"><span class="am">' + (g > 0 ? '<span style="font-size:11px;font-weight:600;color:#7A5600;display:block;text-align:right">kurang</span>' : '') + rp(c.amount) + '</span><button class="lunasbtn" style="height:34px;padding:0 12px;font-size:12px;white-space:nowrap" data-act="reimb" data-src="' + c.src + '" data-id="' + esc(c.id) + '">Catat bayar</button></span></div>'; }).join('') + '</div>' +
+        '<div class="row g8" style="justify-content:space-between"><button class="lnk" data-act="recap" data-id="' + esc(p.id) + '" style="padding-left:0">Rekap per bulan</button><button class="lunasbtn" data-act="reimball" data-id="' + esc(p.id) + '">Sudah bayar semua</button></div>';
     }
     h += '</div>';
   });
