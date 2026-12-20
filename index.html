@@ -104,7 +104,7 @@ h1.t2{font-family:'Bricolage Grotesque',sans-serif;font-size:27px;font-weight:80
 .nv{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:60px;min-height:44px;color:var(--sub);font-size:11px;font-weight:500;background:none;border:0}
 .nv.on{color:var(--ink);font-weight:700}
 .nv svg{stroke:currentColor}
-.nv{position:relative}.nvdot{position:absolute;top:6px;left:calc(50% + 15px);width:10px;height:10px;border-radius:50%;background:#E0457B;border:2px solid #fff}
+.nv{position:relative}.nvdot{position:absolute;top:-1px;left:calc(50% + 2px);width:11px;height:11px;border-radius:50%;background:#E0457B;border:2px solid #fff}
 .nearbox{margin-top:12px;background:#C8F547;color:#1B1464;border-radius:16px;padding:10px 12px}
 .heldnote{background:#FFE6D1;color:#8A3200;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45}
 .sw{width:46px;height:28px;border-radius:14px;flex:none;position:relative;background:#D9D5F2}.sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff}.sw.on{background:#1B1464}.sw.on i{left:21px;background:#C8F547}
@@ -210,6 +210,23 @@ h1.t2{font-family:'Bricolage Grotesque',sans-serif;font-size:27px;font-weight:80
 .hchip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:14px;height:36px;padding:0 12px;font-size:14px;font-weight:700}
 .hic{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.14);border:0;color:#fff;display:flex;align-items:center;justify-content:center}.hic.on{background:#C8F547;color:var(--ink)}
 button.tnode{background:none;border:0;color:inherit;padding:0;cursor:pointer;font:inherit}.rpill{display:inline-flex;align-items:center;gap:6px;background:#fff;border:0;border-radius:14px;height:36px;padding:0 12px;font-size:13px;font-weight:700;color:var(--ink)}
+
+/* patch17 */
+.tlw2::before{height:2px;top:11px;left:20px;right:12%;border-radius:1px;background:rgba(255,255,255,.28)}
+.tnow i{width:10px;height:10px;margin-top:6px;box-shadow:0 0 0 3px var(--ink)}
+.tnow small{margin-top:6px}
+.tic{gap:0}.tic span{width:24px;height:24px;border-radius:8px;font-size:9px;box-shadow:0 0 0 2.5px var(--ink)}.tic span+span{margin-left:-7px}
+.tnode b{margin-top:6px}
+.wamc{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}.wavi{display:inline-flex;padding-right:5px}.wavi .avw{box-shadow:0 0 0 2px #fff;margin-right:-5px}.wavi .wmore{background:var(--ink);color:#fff;font-size:9px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.heldmini{position:relative;z-index:1;margin-top:8px;background:rgba(255,255,255,.7);color:#8A3200;border-radius:10px;padding:5px 10px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wbody.wclose{animation:wup .17s ease forwards}
+@keyframes wup{to{opacity:0;transform:translateY(-6px)}}
+@keyframes vin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#view.vfade{animation:vin .22s ease}
+.cka{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}.cka::-webkit-scrollbar{display:none}
+.cka button{flex:none;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px 0 6px;border-radius:14px;border:2px solid transparent;background:var(--pill);font-weight:700;font-size:13px;color:var(--ink)}
+.cka button.on{border-color:var(--ink);background:#fff}
+.cka .mt{width:26px;height:26px;border-radius:8px;color:#fff;font-size:9px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;overflow:hidden}.cka .mt img{width:100%;height:100%;object-fit:cover}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -221,7 +238,7 @@ button.tnode{background:none;border:0;color:inherit;padding:0;cursor:pointer;fon
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <script src="config.js?v=20261208b"></script>
-<script>window.NYICIL_BUILD="1797763412";</script></head>
+<script>window.NYICIL_BUILD="1797788350";</script></head>
 <body>
 <div id="app"><div id="banner"></div><main id="view"></main></div>
 <nav id="nav"><div id="navin"></div></nav>
@@ -485,9 +502,10 @@ function payTag(x, src) {
   const sty = 'background:' + st[1] + ';color:' + st[2];
   return src ? '<button class="tag chipbtn" style="' + sty + '" data-act="reimb" data-src="' + src + '" data-id="' + esc(x.id) + '">' + st[0] + '</button>' : '<span class="tag" style="' + sty + '">' + st[0] + '</span>';
 }
-function heldNote(bs, app, due) {
+function heldNote(bs, app, due, mini) {
   const hs = bs.filter(b => heldAmt(b) > 0); if (!hs.length) return '';
   const names = Array.from(new Set(hs.map(b => personOf(b.personId).name))), tot = hs.reduce((a, b) => a + heldAmt(b), 0);
+  if (mini) return '<div class="heldmini">Simpan ' + rp(tot) + ' dari ' + esc(names.join(' dan ')) + ' untuk bayar ini</div>';
   return '<div class="heldnote">Uang ' + esc(names.join(' dan ')) + ' <b>' + rp(tot) + '</b> sudah kamu terima, belum disetor ke ' + esc(app.name) + '. Simpan untuk bayar ' + esc(shortD(due)) + '.</div>';
 }
 const tint = (hex, f) => { const h = (hex || '#5A5680').replace('#', ''), n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255, m = x => Math.round(x + (255 - x) * f); return 'rgb(' + m(r) + ',' + m(g) + ',' + m(b) + ')'; };
@@ -536,13 +554,12 @@ function walletCard(g, key, z) {
   const single = g.length === 1 ? g[0] : null, pill = single && single.instTotal > 0 ? single.inst + '/' + single.instTotal : '';
   const pids = Array.from(new Set(g.map(b => b.personId))), ic = safeImg(app.icon);
   let h = '<div class="wcard' + (open ? ' open' : '') + (!real.length ? ' est' : '') + '" data-k="' + esc(key) + '" style="background:' + tint(col, .84) + ';z-index:' + (z + 1) + '">';
-  h += '<button class="whead" data-act="togglegroup" data-k="' + esc(key) + '" aria-expanded="' + open + '"><span class="wtl" style="background:' + col + '">' + (ic ? '<img alt="" src="' + ic + '">' : esc(initials(app.name))) + '</span><span style="min-width:0;flex:1"><span class="wnm">' + esc(app.name) + (pill ? '<span class="wpill">' + pill + '</span>' : '') + '</span><span class="wsub" style="display:block;margin-top:4px">' + (late ? '<span class="wlate">' + esc(chip.t) + '</span> <span class="wchip">' + esc(shortD(g[0].due)) + '</span>' : '<span class="wchip">' + esc(shortD(g[0].due)) + ' · ' + esc(chip.t.toLowerCase()) + (!real.length ? ' · perkiraan' : '') + '</span>') + '</span></span><span class="wam">' + rp(total) + '</span></button>';
-  if (pids.length > 1 || !isMe(pids[0])) h += '<div class="wavs">' + pids.map(id => avatar(personOf(id), 24)).join('') + '</div>';
+  h += '<button class="whead" data-act="togglegroup" data-k="' + esc(key) + '" aria-expanded="' + open + '"><span class="wtl" style="background:' + col + '">' + (ic ? '<img alt="" src="' + ic + '">' : esc(initials(app.name))) + '</span><span style="min-width:0;flex:1"><span class="wnm">' + esc(app.name) + (pill ? '<span class="wpill">' + pill + '</span>' : '') + '</span><span class="wsub" style="display:block;margin-top:4px">' + (late ? '<span class="wlate">' + esc(chip.t) + '</span> <span class="wchip">' + esc(shortD(g[0].due)) + '</span>' : '<span class="wchip">' + esc(shortD(g[0].due)) + ' · ' + esc(chip.t.toLowerCase()) + (!real.length ? ' · perkiraan' : '') + '</span>') + '</span></span><span class="wamc"><span class="wam">' + rp(total) + '</span>' + ((pids.length > 1 || !isMe(pids[0])) ? '<span class="wavi">' + pids.slice(0, 4).map(id => avatar(personOf(id), 20)).join('') + (pids.length > 4 ? '<span class="avw wmore" style="width:20px;height:20px">+' + (pids.length - 4) + '</span>' : '') + '</span>' : '') + '</span></button>';
   if (open) {
     h += '<div class="wbody">' + g.map(b => { const p = personOf(b.personId), other = !isMe(b.personId), r = b.real !== false; return '<div class="wrow"' + (r ? ' data-act="bill" data-id="' + esc(b.id) + '" role="button" tabindex="0" style="cursor:pointer"' : '') + '>' + avatar(p, 28) + '<span class="col" style="flex:1;min-width:0;gap:1px"><span class="ell" style="font-weight:700;font-size:14px">' + esc(b.note || p.name) + '</span><span class="sub ell" style="font-size:11.5px">' + esc((b.note ? p.name + ' · ' : '') + billLabel(b)) + '</span></span>' + (other && r ? payTag(b, 'bill') : '') + '<b style="font-size:14px;white-space:nowrap">' + rp(remaining(b)) + '</b></div>'; }).join('') + '</div>';
-    h += heldNote(g, app, g[0].due);
+    h += heldNote(g, app, g[0].due, true);
     if (realIds.length) h += '<div class="wbtns">' + (realIds.length > 1 ? '<button class="wb1" data-act="gpart" data-ids="' + realIds.map(esc).join(',') + '">Bayar sebagian</button>' : '<button class="wb1" data-act="sheet" data-s="partial" data-id="' + esc(realIds[0]) + '">Bayar sebagian</button>') + '<button class="wb2" data-act="payall" data-ids="' + realIds.map(esc).join(',') + '">' + (realIds.length > 1 ? 'Lunas semua' : 'Lunas') + '</button></div>';
-  } else h += heldNote(g, app, g[0].due);
+  } else h += heldNote(g, app, g[0].due, true);
   return h + '</div>';
 }
 const dayMon = iso => +iso.slice(8, 10) + ' ' + MONF[+iso.slice(5, 7) - 1];
@@ -671,7 +688,7 @@ function tagihMsg(pid, items) {
 /* ===== views ===== */
 const ICON = {
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
-  people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6.2 6.5-6.2s6.5 2.6 6.5 6.2"/><circle cx="17.5" cy="9.5" r="2.6"/><path d="M17.5 14.5c2.4 0 4.2 2.2 4.2 5.5"/>',
+  people: '<rect x="4" y="2.8" width="15" height="18.4" rx="3"/><circle cx="11.5" cy="10" r="2.7"/><path d="M7.6 17.2c.7-2.2 2.2-3.3 3.9-3.3s3.2 1.1 3.9 3.3"/><path d="M19 7.5h2M19 12h2M19 16.5h2"/>',
   wallet: '<rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 15h2"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   pantau: '<path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/>'
@@ -845,7 +862,15 @@ function vRekap() {
 
 /* ===== jajan cepat ===== */
 const DEFAULT_RATES = { 'spaylater|3': 0.08843 };
-const APP_RULES = { spaylater: { cut: 20, dueDay: 1, label: 'Bayar Nanti' }, pinjamstore: { oneoff: true, days: 7, label: 'Pinjam' } };
+const APP_RULES = { spaylater: { cut: 20, dueDay: 1, label: 'Bayar Nanti' }, gopaylater: { cut: 14, dueDay: 1 }, tiktok: { cut: 15, dueDay: 2 }, pinjamstore: { oneoff: true, days: 7, label: 'Pinjam' } };
+const ruleOf = appId => APP_RULES[appId] || (/tiktok/i.test((appOf(appId) || {}).name || '') ? APP_RULES.tiktok : null);
+function firstDue(appId) {
+  const t = todayISO(), d = parseD(t), rule = ruleOf(appId);
+  if (rule && rule.days) return isoOf(new Date(d.getTime() + rule.days * 864e5));
+  if (rule && rule.cut) return isoOf(new Date(d.getFullYear(), d.getMonth() + (d.getDate() <= rule.cut ? 0 : 1) + 1, rule.dueDay, 12));
+  const sd = suggestDue(appId); if (sd && sd > t) return sd;
+  return isoOf(new Date(d.getFullYear(), d.getMonth() + 1, Math.min(28, d.getDate()), 12));
+}
 const rateOf = (appId, n) => { const v = (S.settings.rates || {})[appId + '|' + n]; return typeof v === 'number' ? v : null; };
 function newQuick() {
   const cnt = {}; S.bills.forEach(b => { cnt[b.appId] = (cnt[b.appId] || 0) + 1; });
@@ -856,7 +881,7 @@ function newQuick() {
 }
 function qDue(q) {
   if (!q.dueAuto && /^\d{4}-\d{2}-\d{2}$/.test(q.due)) return q.due;
-  const t = todayISO(), rule = APP_RULES[q.appId], d = parseD(t);
+  const t = todayISO(), rule = ruleOf(q.appId), d = parseD(t);
   if (rule && rule.days) return isoOf(new Date(d.getTime() + rule.days * 864e5));
   if (rule && rule.cut) return isoOf(new Date(d.getFullYear(), d.getMonth() + (d.getDate() <= rule.cut ? 0 : 1) + 1, rule.dueDay, 12));
   const sd = suggestDue(q.appId); if (sd && sd >= t) return sd;
@@ -908,21 +933,23 @@ function gPrev(d) {
 }
 /* ===== cek sebelum beli ===== */
 function cekCalc(d) {
-  const per = digits(d.per), n = +d.n || 3, avg = avgInc(), monthInc = avg ? Math.round(avg * 4.33) : 0, cur = todayISO().slice(0, 7), start = shiftMonthKey(cur, 1);
+  const per = digits(d.per), n = +d.n || 3, avg = avgInc(), monthInc = avg ? Math.round(avg * 4.33) : 0, fd = firstDue(d.appId), start = fd.slice(0, 7), mine = isMe(d.personId);
   const rows = [];
   for (let k = 0; k < Math.min(n, 6); k++) {
-    const mk = shiftMonthKey(start, k), now = monthData(mk).mineSum, after = now + per;
+    const mk = shiftMonthKey(start, k), now = monthData(mk).mineSum, after = now + (mine ? per : 0);
     const pct = monthInc ? Math.round(after / monthInc * 100) : null;
     rows.push({ mk, now, after, st: prepStatus(pct), pct });
   }
   const sr = sisaRows(false), endNow = sr.length ? sr[sr.length - 1].end.slice(0, 7) : null, endNew = shiftMonthKey(start, n - 1);
-  return { per, n, rows, total: per * n, monthInc, endNow, endNew, later: !endNow || endNew > endNow };
+  return { per, n, rows, total: per * n, monthInc, endNow, endNew, later: mine && (!endNow || endNew > endNow), fd, mine };
 }
 function cekHTML(d) {
   const c = cekCalc(d);
-  if (!c.per) return '<div class="sub" style="font-size:13px">Isi cicilan per bulan yang tertulis di layar checkout.</div>';
+  const ap = appOf(d.appId), who = personOf(d.personId), startTxt = '<div style="background:var(--pill);border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45">Kalau beli hari ini lewat <b>' + esc(ap.name) + '</b>, cicilan pertama jatuh tempo <b>' + esc(dayMon(c.fd)) + '</b>.</div>';
+  if (!c.per) return startTxt + '<div class="sub" style="font-size:13px">Isi cicilan per bulan yang tertulis di layar checkout.</div>';
   const col = { Aman: ['#DDF5E3', '#14633A'], Ketat: ['#FFE6D1', '#8A3200'], Kurang: ['#FFD9D2', '#8A1F10'] };
-  let h = '<div class="isi">' + c.rows.map(r => '<div class="ir"><span><b>' + esc(MONF[+r.mk.slice(5) - 1]) + '</b><small>' + rp(r.now) + ' jadi ' + rp(r.after) + '</small></span>' + (r.st ? '<span class="tag" style="background:' + col[r.st][0] + ';color:' + col[r.st][1] + '">' + r.st + '</span>' : '') + '</div>').join('') + (c.n > 6 ? '<div class="ir"><span class="sub" style="font-size:12px">dan ' + (c.n - 6) + ' bulan lagi</span></div>' : '') + '</div>';
+  if (!c.mine) return startTxt + '<div class="isi">' + c.rows.map(r => '<div class="ir"><span><b>' + esc(MONF[+r.mk.slice(5) - 1]) + '</b><small>Tagihanmu tetap ' + rp(r.now) + '</small></span><span class="am">+' + rp(c.per) + ' ' + esc(who.name) + '</span></div>').join('') + (c.n > 6 ? '<div class="ir"><span class="sub" style="font-size:12px">dan ' + (c.n - 6) + ' bulan lagi</span></div>' : '') + '</div><div style="font-size:14px;line-height:1.5">' + esc(who.name) + ' membayar <b>' + rp(c.per) + '</b> tiap bulan, total <b>' + rp(c.total) + '</b>. Dicatat sebagai tagihan ' + esc(who.name) + '. Kalau ' + esc(who.name) + ' telat, kamu yang menalangi dulu.</div>';
+  let h = startTxt + '<div class="isi">' + c.rows.map(r => '<div class="ir"><span><b>' + esc(MONF[+r.mk.slice(5) - 1]) + '</b><small>' + rp(r.now) + ' jadi ' + rp(r.after) + '</small></span>' + (r.st ? '<span class="tag" style="background:' + col[r.st][0] + ';color:' + col[r.st][1] + '">' + r.st + '</span>' : '') + '</div>').join('') + (c.n > 6 ? '<div class="ir"><span class="sub" style="font-size:12px">dan ' + (c.n - 6) + ' bulan lagi</span></div>' : '') + '</div>';
   const worst = c.rows.some(r => r.st === 'Kurang') ? 'Kurang' : c.rows.some(r => r.st === 'Ketat') ? 'Ketat' : c.rows.length && c.rows[0].st ? 'Aman' : null;
   h += '<div style="font-size:14px;line-height:1.5">Total yang kamu bayar <b>' + rp(c.total) + '</b>.' + (c.later ? ' Bebas cicilan jadi <b>' + esc(monYear(c.endNew + '-01')) + '</b>' + (c.endNow ? ' (sekarang ' + esc(monYear(c.endNow + '-01')) + ').' : '.') : '') + '</div>';
   if (worst === 'Kurang') h += '<div style="background:#FFD9D2;color:#8A1F10;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.45">Ada bulan yang tagihannya lebih besar dari perkiraan gajianmu. Pertimbangkan cicilan lebih lama, barang lebih murah, atau tunda dulu.</div>';
@@ -1265,7 +1292,7 @@ function openSheet(type, id) {
   if (type === 'bill') d.payer = 'me';
   if (type === 'import') d.text = '';
   if (type === 'pin') { d.p0 = ''; d.p1 = ''; d.p2 = ''; }
-  if (type === 'cekbeli') { d.per = ''; d.n = 3; d.note = ''; }
+  if (type === 'cekbeli') { d.per = ''; d.n = 12; d.note = ''; const ap = S.settings.apps; d.appId = ap.find(a => a.id === 'spaylater') ? 'spaylater' : (ap[0] || {}).id; d.personId = meP().id; }
   if (type === 'alloc') { d.gaji = ui.allocGaji || 0; d.groups = allocGroups(); d.alloc = {}; d.alloc = allocSuggest(d); }
   if (type === 'inc') { d.amount = ''; d.date = todayISO(); d.adv = false; d.cut = true; }
   if (type === 'reimbsh') { d.src = ui.rsrc || 'bill'; d.mode = 'all'; d.amount = ''; }
@@ -1322,7 +1349,10 @@ function drawSheet() {
     const f = gOrder(d.ids || [])[0];
     h = sheetHead('Bayar sebagian' + (f ? ' · ' + esc(appOf(f.appId).name) : '')) + '<div class="field"><label for="gp-amt">Yang kamu bayar</label><input id="gp-amt" class="inp" inputmode="numeric" placeholder="Rp0" autocomplete="off" data-bind="gpamt" value="' + esc(d.amount || '') + '" style="font-size:22px;font-weight:500"></div><div id="gpres" class="col g10">' + gPrev(d) + '</div>' + err + '<button class="btn full ink-lime" data-act="dogpart">Simpan</button>';
   } else if (d.type === 'cekbeli') {
+    const mtile = a => { const ic = safeImg(a.icon); return '<span class="mt" style="background:' + appCol(a) + '">' + (ic ? '<img alt="" src="' + ic + '">' : esc(initials(a.name))) + '</span>'; };
     h = sheetHead('Cek dulu sebelum beli') + '<div class="field"><label for="ck-note">Mau beli apa? <span class="sub" style="font-weight:400">(boleh kosong)</span></label><input id="ck-note" class="inp" maxlength="40" data-bind="ceknote" value="' + esc(d.note) + '" placeholder="Contoh: HP Mama"></div>' +
+      '<div class="field"><span class="lbl">Bayar pakai</span><div class="cka">' + S.settings.apps.map(a => '<button class="' + (a.id === d.appId ? 'on' : '') + '" data-act="ckapp" data-id="' + esc(a.id) + '" aria-pressed="' + (a.id === d.appId) + '">' + mtile(a) + esc(a.name) + '</button>').join('') + '</div></div>' +
+      '<div class="field"><span class="lbl">Untuk siapa</span><div class="cka">' + S.settings.people.map(p => '<button class="' + (p.id === d.personId ? 'on' : '') + '" data-act="ckwho" data-id="' + esc(p.id) + '" aria-pressed="' + (p.id === d.personId) + '">' + avatar(p, 26) + esc(p.me ? 'Aku' : p.name) + '</button>').join('') + '</div></div>' +
       '<div class="field"><label for="ck-per">Cicilan per bulan</label><input id="ck-per" class="inp" inputmode="numeric" placeholder="Rp0" autocomplete="off" data-bind="cekper" value="' + esc(d.per) + '" style="font-size:22px;font-weight:500"></div>' +
       '<div class="field"><span class="lbl">Berapa bulan</span><div class="seg" style="grid-template-columns:repeat(4,1fr)">' + [3, 6, 9, 12].map(n => '<button class="' + (d.n === n ? 'on' : '') + '" data-act="cekn" data-id="' + n + '">' + n + 'x</button>').join('') + '</div></div>' +
       '<div id="cekres" class="col g10">' + cekHTML(d) + '</div>' + err + '<button class="btn full ink-lime" data-act="cekadd">Jadi beli, tambahkan ke tagihan</button><div class="sub" style="font-size:12px;text-align:center">Tidak ada yang tersimpan sampai kamu tekan tombol di atas.</div>';
@@ -1429,7 +1459,7 @@ const A = {
   toastact: () => { const el = $('#toast'); const f = el._act; el.innerHTML = ''; el._act = null; if (f) f(); },
   closesheet: () => closeSheet(),
   setmonth: t => { ui.bmonth = t.dataset.id; closeSheet(); render(); window.scrollTo(0, 0); },
-  togglegroup: t => { const k = t.dataset.k; ui.open[k] = !ui.open[k]; render(); },
+  togglegroup: t => { const k = t.dataset.k, c = t.closest && t.closest('.wcard'), wb = c && c.querySelector('.wbody'), rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; if (ui.open[k] && wb && !rm) { wb.classList.add('wclose'); setTimeout(() => { ui.open[k] = false; render(); }, 160); return; } ui.open[k] = !ui.open[k]; render(); },
   bill: t => { if (guard()) openSheet('bill', t.dataset.id); },
   billpay: () => { const d = ui.sheet, b = S.bills.find(x => x.id === d.id), direct = !!b && !isMe(b.personId) && d.payer === 'other'; closeSheet(); payMany([d.id], { direct }); },
   setpayer: t => { ui.sheet.payer = t.dataset.v; drawSheet(); },
@@ -1519,12 +1549,14 @@ const A = {
   nftog: t => { const k = t.dataset.id; S.settings.notif = Object.assign({}, S.settings.notif, { [k]: !(S.settings.notif || {})[k] }); if (saveSettings()) render(); },
   focusapp: t => { const f = focusGet() || {}; f.appId = t.dataset.id; focusSet(f); render(); },
   cekn: t => { ui.sheet.n = +t.dataset.id; drawSheet(); },
+  ckapp: t => { ui.sheet.appId = t.dataset.id; drawSheet(); },
+  ckwho: t => { ui.sheet.personId = t.dataset.id; drawSheet(); },
   cekadd: () => {
     const d = ui.sheet, per = digits(d.per); if (!per) { d.err = 'Isi cicilan per bulannya.'; return drawSheet(); }
-    const ty = S.settings.types.find(x => x.inst) || S.settings.types[0], due = shiftMonthKey(todayISO().slice(0, 7), 1) + '-' + String(Math.min(28, parseD(todayISO()).getDate())).padStart(2, '0');
+    const ty = S.settings.types.find(x => x.inst) || S.settings.types[0], due = firstDue(d.appId);
     closeSheet(); ui.editing = null; go('tambah'); ui.quick = false;
-    ui.draft = Object.assign(newDraft(), { typeId: ty.id, amount: fmtNum(per), inst: 1, instTotal: d.n, due, dueAuto: false, note: (d.note || '').trim() });
-    render(); toast('Pilih aplikasinya lalu simpan.');
+    ui.draft = Object.assign(newDraft(), { typeId: ty.id, amount: fmtNum(per), inst: 1, instTotal: d.n, due, dueAuto: false, note: (d.note || '').trim(), appId: d.appId, personId: d.personId });
+    render(); toast('Cek lagi isinya, lalu simpan.');
   },
   wtog: t => { ui.wopen = ui.wopen || {}; ui.wopen[t.dataset.id] = !ui.wopen[t.dataset.id]; render(); },
   ptog: t => { ui.popen = ui.popen || {}; ui.popen[t.dataset.id] = !ui.popen[t.dataset.id]; render(); },
@@ -1935,11 +1967,24 @@ function render() {
   }
   const a = document.activeElement, keep = a && a.id && ['f-amt', 'f-due'].includes(a.id) ? a.id : null;
   $('#view').innerHTML = v; $('#navin').innerHTML = navHTML();
+  const vw = $('#view'); if (ui._lastRoute && ui._lastRoute !== ui.route) { vw.classList.remove('vfade'); void vw.offsetWidth; vw.classList.add('vfade'); } ui._lastRoute = ui.route;
+  numRoll();
   if (ui.route === 'tambah' && ui.q && ui.q.focus) { ui.q.focus = false; const fe = $('#q-amt'); if (fe) { try { fe.focus(); } catch (e) {} } }
   if (ui.route === 'tagihan' && ui.bqFocus) { ui.bqFocus = false; const be = $('#b-q'); if (be) { try { be.focus(); const n = be.value.length; be.setSelectionRange(n, n); } catch (e) {} } }
   if (ui.sheet) drawSheet();
   document.title = 'Nyicil.in';
   if (ui.route === 'tagihan') requestAnimationFrame(wScroll);
+}
+function numRoll() {
+  const rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; ui._nums = ui._nums || {};
+  document.querySelectorAll('#view .heroamt').forEach((el, i) => {
+    const txt = el.textContent || ''; if (!/^Rp/.test(txt)) return;
+    const to = digits(txt), key = ui.route + (ui.route === 'tagihan' ? ui.bmonth : '') + i, from = ui._nums[key]; ui._nums[key] = to;
+    if (rm || from == null || from === to) return;
+    const t0 = performance.now(), dur = 450;
+    const step = now => { if (!el.isConnected) return; const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = rp(Math.round(from + (to - from) * e)); if (k < 1) requestAnimationFrame(step); };
+    el.textContent = rp(from); requestAnimationFrame(step);
+  });
 }
 Store.onChange = () => { render(); };
 ui.route = routeFromHash();
