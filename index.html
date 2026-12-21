@@ -227,6 +227,17 @@ button.tnode{background:none;border:0;color:inherit;padding:0;cursor:pointer;fon
 .cka button{flex:none;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px 0 6px;border-radius:14px;border:2px solid transparent;background:var(--pill);font-weight:700;font-size:13px;color:var(--ink)}
 .cka button.on{border-color:var(--ink);background:#fff}
 .cka .mt{width:26px;height:26px;border-radius:8px;color:#fff;font-size:9px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;overflow:hidden}.cka .mt img{width:100%;height:100%;object-fit:cover}
+.lccard{display:flex;flex-direction:column;gap:2px}
+.lcrow{display:flex;align-items:center;gap:10px;padding:9px 0;border:0;border-top:1.5px solid var(--pill);background:none;text-align:left;width:100%;color:var(--ink)}
+.lcrow .mt{width:34px;height:34px;border-radius:10px;color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;flex:none}.lcrow .mt img{width:100%;height:100%;object-fit:cover}
+.lct{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.lct b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lct small{font-size:12px;color:var(--sub)}
+.lca{font-weight:800;font-size:14px;text-align:right;white-space:nowrap}.lca small{display:block;font-weight:600;font-size:11px;color:var(--sub)}
+.lcnone{background:#FFF4D6;color:#7A4A00;border-radius:14px;padding:10px 12px;font-size:13px;font-weight:600}
+.batas{background:#FFF4D6;color:#7A4A00;border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.45}.batas .lnk{color:#7A4A00;text-decoration:underline;font-weight:700}
+.ccrow{display:flex;justify-content:space-between;align-items:center;background:var(--pill);border-radius:12px;padding:12px 14px;font-size:14px}.ccrow b{font-size:16px}
+.ccok{background:#DDF5E3;color:#14633A;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700}
+.ccbad{background:#FFE6D1;color:#8A3200;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45}
+.wb0{flex:none;height:44px;padding:0 12px;border-radius:12px;border:0;background:rgba(255,255,255,.7);font-weight:700;font-size:13px;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -238,7 +249,7 @@ button.tnode{background:none;border:0;color:inherit;padding:0;cursor:pointer;fon
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <script src="config.js?v=20261208b"></script>
-<script>window.NYICIL_BUILD="1797788350";</script></head>
+<script>window.NYICIL_BUILD="1797856988";</script></head>
 <body>
 <div id="app"><div id="banner"></div><main id="view"></main></div>
 <nav id="nav"><div id="navin"></div></nav>
@@ -421,7 +432,7 @@ function derive() {
     if (typeof st.limit === 'number') s.limit = st.limit;
   }
   s.rates = Object.assign({}, DEFAULT_RATES, st && st.rates && typeof st.rates === 'object' ? st.rates : {});
-  s.notif = Object.assign({ weekly: true, tagih: true, telat: true }, st && st.notif && typeof st.notif === 'object' ? st.notif : {});
+  s.notif = Object.assign({ weekly: true, tagih: true, telat: true, catat: true, batas: true, jam: 13 }, st && st.notif && typeof st.notif === 'object' ? st.notif : {});
   S = { settings: s, bills: [], hist: [], inc: [], spd: [] };
   Store.docs.forEach((d, id) => {
     if (!d || typeof d !== 'object') return;
@@ -558,7 +569,7 @@ function walletCard(g, key, z) {
   if (open) {
     h += '<div class="wbody">' + g.map(b => { const p = personOf(b.personId), other = !isMe(b.personId), r = b.real !== false; return '<div class="wrow"' + (r ? ' data-act="bill" data-id="' + esc(b.id) + '" role="button" tabindex="0" style="cursor:pointer"' : '') + '>' + avatar(p, 28) + '<span class="col" style="flex:1;min-width:0;gap:1px"><span class="ell" style="font-weight:700;font-size:14px">' + esc(b.note || p.name) + '</span><span class="sub ell" style="font-size:11.5px">' + esc((b.note ? p.name + ' · ' : '') + billLabel(b)) + '</span></span>' + (other && r ? payTag(b, 'bill') : '') + '<b style="font-size:14px;white-space:nowrap">' + rp(remaining(b)) + '</b></div>'; }).join('') + '</div>';
     h += heldNote(g, app, g[0].due, true);
-    if (realIds.length) h += '<div class="wbtns">' + (realIds.length > 1 ? '<button class="wb1" data-act="gpart" data-ids="' + realIds.map(esc).join(',') + '">Bayar sebagian</button>' : '<button class="wb1" data-act="sheet" data-s="partial" data-id="' + esc(realIds[0]) + '">Bayar sebagian</button>') + '<button class="wb2" data-act="payall" data-ids="' + realIds.map(esc).join(',') + '">' + (realIds.length > 1 ? 'Lunas semua' : 'Lunas') + '</button></div>';
+    if (realIds.length) h += '<div class="wbtns"><button class="wb0" data-act="cocok" data-id="' + esc(app.id) + '" data-due="' + esc(g[0].due) + '">Cocokkan</button>' + (realIds.length > 1 ? '<button class="wb1" data-act="gpart" data-ids="' + realIds.map(esc).join(',') + '">Bayar sebagian</button>' : '<button class="wb1" data-act="sheet" data-s="partial" data-id="' + esc(realIds[0]) + '">Bayar sebagian</button>') + '<button class="wb2" data-act="payall" data-ids="' + realIds.map(esc).join(',') + '">' + (realIds.length > 1 ? 'Lunas semua' : 'Lunas') + '</button></div>';
   } else h += heldNote(g, app, g[0].due, true);
   return h + '</div>';
 }
@@ -1011,6 +1022,48 @@ const REC_KEY = 'nyicil-recent';
 function recLoad() { try { return (JSON.parse(localStorage.getItem(REC_KEY) || '[]') || []).filter(x => x && Date.now() - x.t < 7 * 864e5); } catch (e) { return []; } }
 function recSave(a) { try { localStorage.setItem(REC_KEY, JSON.stringify(a.slice(0, 6))); } catch (e) {} }
 function recAdd(r) { const a = recLoad(); a.unshift(Object.assign({ t: Date.now() }, r)); recSave(a); }
+function lastEntries(n) {
+  const out = [];
+  S.bills.forEach(b => {
+    const lg = (b.log || []).filter(e => e.a === 'new' || e.a === 'add');
+    if (lg.length) lg.forEach(e => out.push({ t: e.t, amt: e.amt, n: e.n || b.note || appOf(b.appId).name, b }));
+    else if (b.created) out.push({ t: b.created, amt: b.amount, n: b.note || appOf(b.appId).name, b });
+  });
+  return out.sort((a, b) => b.t - a.t).slice(0, n);
+}
+function whenTxt(t) {
+  const d = new Date(t), hm = String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0'), iso = isoOf(d), td = todayISO(), yd = isoOf(new Date(parseD(td).getTime() - 864e5));
+  if (iso === td) return (d.getHours() < 5 ? 'semalam ' : 'hari ini ') + hm;
+  if (iso === yd) return (d.getHours() >= 20 ? 'semalam ' : 'kemarin ') + hm;
+  return dShort(t) + ' ' + hm;
+}
+function lastRow(e) {
+  const app = appOf(e.b.appId), p = personOf(e.b.personId), ic = safeImg(app.icon);
+  return '<button class="lcrow" data-act="bill" data-id="' + esc(e.b.id) + '"><span class="mt" style="background:' + appCol(app) + '">' + (ic ? '<img alt="" src="' + ic + '">' : esc(initials(app.name))) + '</span><span class="lct"><b>' + esc(e.n) + '</b><small>' + esc((isMe(e.b.personId) ? 'Kamu' : p.name) + ' · ' + whenTxt(e.t)) + '</small></span><span class="lca">' + rp(e.amt) + '<small>' + esc(shortD(e.b.due)) + '</small></span></button>';
+}
+function lastCatatHTML() {
+  const a = lastEntries(4); if (!a.length) return '';
+  const h24 = Date.now() - 864e5, none = !lastEntries(1).filter(e => e.t >= h24).length;
+  return (none ? '<div class="lcnone">24 jam terakhir belum ada catatan.</div>' : '') + '<div class="card lccard"><div class="row" style="justify-content:space-between;align-items:center"><span class="sectt">Terakhir kamu catat</span><button class="lnk" data-act="lastall" style="padding:0">Lihat semua</button></div>' + a.map(lastRow).join('') + '</div>';
+}
+function batasInfo() {
+  const td = todayISO(), dd = +td.slice(8, 10), mk = td.slice(0, 7), has = id => S.settings.apps.some(a => a.id === id), out = [];
+  const m1 = MONF[+shiftMonthKey(mk, 1).slice(5) - 1], m2 = MONF[+shiftMonthKey(mk, 2).slice(5) - 1];
+  if (dd === 20 && has('spaylater')) out.push('Malam ini batas periode <b>SPayLater</b>. Jajan mulai jam 00.00 masuk tagihan <b>1 ' + m2 + '</b>, bukan 1 ' + m1 + '.');
+  if (dd === 14 && has('gopaylater')) out.push('Malam ini batas periode <b>GoPayLater</b>. Jajan mulai jam 00.00 masuk tagihan <b>1 ' + m2 + '</b>, bukan 1 ' + m1 + '.');
+  return out.map(x => '<div class="batas">' + x + ' <button class="lnk" data-act="cocokapp" data-id="' + (x.indexOf('SPayLater') > -1 ? 'spaylater' : 'gopaylater') + '" style="padding:0;display:inline;min-height:0">Cocokkan sekarang</button></div>').join('');
+}
+function cocokTotal(appId, due) { return occs(due, due).filter(o => o.appId === appId).reduce((a, o) => a + remaining(o), 0); }
+function cocokNext(appId) { const t = todayISO(); const o = occs(t, isoOf(new Date(parseD(t).getTime() + 70 * 864e5))).find(x => x.appId === appId && remaining(x) > 0); return o ? o.due : null; }
+function cocokHTML(d) {
+  const mine = cocokTotal(d.appId, d.due), v = digits(d.amount || ''), app = appOf(d.appId);
+  let h = '<div class="ccrow"><span>Di Nyicil.in</span><b>' + rp(mine) + '</b></div>';
+  if (!v) return h + '<div class="sub" style="font-size:13px">Ketik total tagihan ' + esc(shortD(d.due)) + ' yang tertulis di ' + esc(app.name) + '.</div>';
+  const df = v - mine;
+  if (df === 0) return h + '<div class="ccok">Cocok. Semua sudah tercatat.</div>';
+  if (df > 0) return h + '<div class="ccbad">Di ' + esc(app.name) + ' lebih besar <b>' + rp(df) + '</b>. Ada yang belum dicatat.</div><button class="btn full ink-lime" data-act="cocokadd">Catat selisih ' + rp(df) + '</button>';
+  return h + '<div class="ccbad">Di Nyicil.in lebih besar <b>' + rp(-df) + '</b>. Mungkin ada yang dobel, salah nominal, atau sudah dibayar.</div>';
+}
 function recHTML() {
   const a = recLoad().slice(0, 5); if (!a.length) return '';
   return '<div class="card sect"><div class="sectt">Baru ditambah</div>' + a.map((e, i) => '<div class="row g8" style="justify-content:space-between;min-height:44px;font-size:14px"><span style="flex:1;min-width:0"><b>' + esc(e.label) + '</b><span class="sub" style="display:block;font-size:12px">' + esc(new Date(e.t).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(/\./g, ':')) + (e.mode === 'add' ? ' · digabung' : ' · baru') + '</span></span><button class="btn alt" data-act="recundo" data-id="' + i + '" style="height:40px;border:0;color:var(--pillink)">Batalkan</button></div>').join('') + '</div>';
@@ -1075,7 +1128,7 @@ function vQuick() {
   S.bills.forEach(b => { cnt[b.appId] = (cnt[b.appId] || 0) + 1; });
   const apps = s.apps.slice().sort((a, b) => (cnt[b.id] || 0) - (cnt[a.id] || 0));
   const kinds = [['sekali', qLabel(q)], ['cicil', 'Cicilan 3x'], ['biasa', 'Biasa']];
-  let h = '<div class="pg" style="padding-top:calc(24px + env(safe-area-inset-top))"><div class="col g4"><span class="dateline">Jajan cepat</span><h1 class="t">Tambah</h1></div>' + qToggle(true);
+  let h = '<div class="pg" style="padding-top:calc(24px + env(safe-area-inset-top))"><div class="col g4"><span class="dateline">Jajan cepat</span><h1 class="t">Tambah</h1></div>' + batasInfo() + lastCatatHTML() + qToggle(true);
   h += '<div class="field"><label for="q-amt">' + (q.kind === 'cicil' && rateOf(q.appId, 3) == null ? 'Nominal per bulan' : 'Nominal') + '</label><div class="row g8"><input id="q-amt" class="inp" inputmode="numeric" placeholder="Rp0" autocomplete="off" data-bind="qamt" value="' + esc(q.amount) + '" style="font-size:28px;font-weight:500;height:60px;flex:1;min-width:0"><button type="button" class="btn alt" data-act="qplus" aria-label="Tambah nominal lagi" style="height:60px;width:60px;font-size:28px;padding:0">+</button></div><div class="sub" style="font-size:12px">Ada beberapa? Tekan + di antara angkanya, nanti dijumlah.</div></div>';
   h += '<div class="field"><label for="q-note">Nama barang <span class="sub" style="font-weight:400">(boleh kosong)</span></label><input id="q-note" class="inp" maxlength="40" autocomplete="off" data-bind="qnote" value="' + esc(q.note) + '" placeholder="Contoh: Seblak, Leker coklat"></div>';
   h += '<div class="field"><span class="lbl">Jenis</span><div class="seg" style="grid-template-columns:repeat(3,1fr)">' + kinds.map(k => '<button class="' + (q.kind === k[0] ? 'on' : '') + '" data-act="qkind" data-id="' + k[0] + '">' + esc(k[1]) + '</button>').join('') + '</div></div>';
@@ -1298,6 +1351,7 @@ function openSheet(type, id) {
   if (type === 'reimbsh') { d.src = ui.rsrc || 'bill'; d.mode = 'all'; d.amount = ''; }
   if (type === 'spd') { d.amount = ''; d.note = ''; d.date = todayISO(); }
   if (type === 'limit') { d.amount = fmtNum(Math.round(s.limit / 7)); }
+  if (type === 'cocok') { d.appId = id; d.due = ui.cocokDue; d.amount = ''; }
   if (type === 'pesan') { d.personId = id; d.items = ui.tagihItems || []; d.text = tagihMsg(id, d.items); }
   ui.sheet = d; clearTimeout(toastT); $('#toast').innerHTML = ''; drawSheet();
 }
@@ -1356,6 +1410,11 @@ function drawSheet() {
       '<div class="field"><label for="ck-per">Cicilan per bulan</label><input id="ck-per" class="inp" inputmode="numeric" placeholder="Rp0" autocomplete="off" data-bind="cekper" value="' + esc(d.per) + '" style="font-size:22px;font-weight:500"></div>' +
       '<div class="field"><span class="lbl">Berapa bulan</span><div class="seg" style="grid-template-columns:repeat(4,1fr)">' + [3, 6, 9, 12].map(n => '<button class="' + (d.n === n ? 'on' : '') + '" data-act="cekn" data-id="' + n + '">' + n + 'x</button>').join('') + '</div></div>' +
       '<div id="cekres" class="col g10">' + cekHTML(d) + '</div>' + err + '<button class="btn full ink-lime" data-act="cekadd">Jadi beli, tambahkan ke tagihan</button><div class="sub" style="font-size:12px;text-align:center">Tidak ada yang tersimpan sampai kamu tekan tombol di atas.</div>';
+  } else if (d.type === 'cocok') {
+    const app = appOf(d.appId);
+    h = sheetHead('Cocokkan ' + app.name) + '<div class="sub" style="font-size:13px;line-height:1.45">Buka ' + esc(app.name) + ', lihat total tagihan jatuh tempo <b>' + esc(dayMon(d.due)) + '</b>, lalu ketik di sini.</div><div class="field"><label for="cc-amt">Total di ' + esc(app.name) + '</label><input id="cc-amt" class="inp" inputmode="numeric" placeholder="Rp0" autocomplete="off" data-bind="ccamt" value="' + esc(d.amount) + '" style="font-size:22px;font-weight:500"></div><div id="ccres" class="col g10">' + cocokHTML(d) + '</div>';
+  } else if (d.type === 'lastall') {
+    h = sheetHead('Terakhir kamu catat') + '<div class="lccard">' + lastEntries(25).map(lastRow).join('') + '</div>';
   } else if (d.type === 'pin') {
     const cur = !!pinGet(), off = d.id === 'off', fld = (id, bind, lbl, val) => '<div class="field"><label for="' + id + '">' + lbl + '</label><input id="' + id + '" class="inp" type="password" inputmode="numeric" maxlength="4" autocomplete="off" data-bind="' + bind + '" value="' + esc(val) + '"></div>';
     h = sheetHead(off ? 'Matikan PIN' : cur ? 'Ganti PIN' : 'Pasang PIN') + (cur ? fld('sh-p0', 'shp0', 'PIN yang sekarang', d.p0) : '') + (off ? '' : fld('sh-p1', 'shp1', 'PIN baru (4 angka)', d.p1) + fld('sh-p2', 'shp2', 'Ulangi PIN baru', d.p2)) + err + '<button class="btn full ink-lime" data-act="dopin">' + (off ? 'Matikan PIN' : 'Simpan PIN') + '</button>';
@@ -1443,11 +1502,12 @@ function pushCard() {
   if (st === 'install') msg = 'Notifikasi di iPhone hanya jalan kalau Nyicil.in sudah ada di Layar Utama. Di Safari: Bagikan, lalu Tambah ke Layar Utama. Buka app dari ikonnya, lalu aktifkan di sini.';
   else if (st === 'nosupport') msg = 'Perangkat atau browser ini belum mendukung notifikasi.';
   else if (st === 'denied') msg = 'Izin notifikasi ditolak. Buka Pengaturan iPhone, Notifikasi, Nyicil.in, lalu izinkan.';
-  else if (st === 'on') { msg = 'Aktif. Tiap pagi sekitar jam 08.00 kamu dapat notifikasi untuk tagihan yang jatuh tempo sesuai pengingat di atas, dan yang baru terlewat.'; btn = '<button class="btn alt" data-act="pushtest">Tes notifikasi</button><button class="btn danger" data-act="pushoff">Matikan</button>'; }
+  else if (st === 'on') { msg = 'Aktif. Tiap hari jam ' + String((S.settings.notif || {}).jam || 13).padStart(2, '0') + '.00 kamu dapat notifikasi tagihan yang jatuh tempo dan yang baru terlewat.'; btn = '<button class="btn alt" data-act="pushtest">Tes notifikasi</button><button class="btn danger" data-act="pushoff">Matikan</button>'; }
   else if (st === 'off') { msg = 'Dapat pengingat tagihan langsung dari app, tanpa kalender.'; btn = '<button class="btn ink-lime" data-act="pushon">Aktifkan notifikasi</button>'; }
   else msg = 'Memeriksa status...';
   const nf = S.settings.notif || {}, tg = (k, t, d) => '<button class="row g10 rowbtn" data-act="nftog" data-id="' + k + '" role="switch" aria-checked="' + !!nf[k] + '" style="justify-content:space-between;min-height:48px;text-align:left;border-top:1.5px solid var(--pill)"><span class="col" style="gap:2px"><b style="font-size:14px">' + t + '</b><span class="sub" style="font-size:12px">' + d + '</span></span><span style="width:46px;height:28px;border-radius:14px;flex:none;position:relative;background:' + (nf[k] ? '#1B1464' : '#D9D5F2') + '"><span style="position:absolute;top:3px;left:' + (nf[k] ? 21 : 3) + 'px;width:22px;height:22px;border-radius:50%;background:' + (nf[k] ? '#C8F547' : '#fff') + '"></span></span></button>';
-  const extra = st === 'on' ? '<div class="col">' + tg('weekly', 'Ringkasan tiap Senin', 'Tagihan minggu ini dan yang paling dekat') + tg('tagih', 'Pengingat menagih', '2 hari sebelum talangan jatuh tempo') + tg('telat', 'Talangan belum diganti', 'Senin dan Kamis, kalau ada yang telat') + '</div>' : '';
+  const jam = nf.jam || 13, jams = '<div class="row g8" style="padding:2px 0 10px;flex-wrap:wrap"><span class="sub" style="font-size:12px;width:100%">Jam notifikasi harian</span>' + [11, 12, 13, 14, 15].map(j => '<button class="chip ' + (jam === j ? 'sel' : '') + '" data-act="nfjam" data-id="' + j + '" style="min-height:36px">' + j + '.00</button>').join('') + '</div>';
+  const extra = st === 'on' ? '<div class="col">' + jams + tg('catat', 'Ingetin catat jajan', 'Rangkuman catatan 24 jam terakhir, atau pengingat kalau belum ada') + tg('batas', 'Ingetin batas periode', 'Jam 21.00 di malam tanggal 20 (SPayLater) dan 14 (GoPayLater)') + tg('weekly', 'Ringkasan tiap Senin', 'Tagihan minggu ini dan yang paling dekat') + tg('tagih', 'Pengingat menagih', '2 hari sebelum talangan jatuh tempo') + tg('telat', 'Talangan belum diganti', 'Senin dan Kamis, kalau ada yang telat') + '</div>' : '';
   return '<div class="card sect"><div class="sectt">Notifikasi</div><div class="sub" style="font-size:13px;line-height:1.45">' + msg + '</div>' + extra + (btn ? '<div class="row g8" style="flex-wrap:wrap">' + btn + '</div>' : '') + '</div>';
 }
 
@@ -1461,6 +1521,11 @@ const A = {
   setmonth: t => { ui.bmonth = t.dataset.id; closeSheet(); render(); window.scrollTo(0, 0); },
   togglegroup: t => { const k = t.dataset.k, c = t.closest && t.closest('.wcard'), wb = c && c.querySelector('.wbody'), rm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; if (ui.open[k] && wb && !rm) { wb.classList.add('wclose'); setTimeout(() => { ui.open[k] = false; render(); }, 160); return; } ui.open[k] = !ui.open[k]; render(); },
   bill: t => { if (guard()) openSheet('bill', t.dataset.id); },
+  lastall: () => openSheet('lastall'),
+  cocok: t => { ui.cocokDue = t.dataset.due; openSheet('cocok', t.dataset.id); },
+  cocokapp: t => { const due = cocokNext(t.dataset.id); if (!due) return toast('Belum ada tagihan ' + appOf(t.dataset.id).name + ' yang akan datang.'); ui.cocokDue = due; openSheet('cocok', t.dataset.id); },
+  cocokadd: () => { const d = ui.sheet, df = digits(d.amount || '') - cocokTotal(d.appId, d.due); if (df <= 0) return; closeSheet(); go('tambah'); ui.quick = true; ui.q = Object.assign(newQuick(), { appId: d.appId, amount: fmtNum(df), due: d.due, dueAuto: false, dateOpen: true, note: 'Selisih ' + appOf(d.appId).name }); render(); toast('Ganti namanya kalau kamu ingat itu jajan apa.'); },
+  nfjam: t => { S.settings.notif = Object.assign({}, S.settings.notif, { jam: +t.dataset.id }); if (saveSettings()) render(); },
   billpay: () => { const d = ui.sheet, b = S.bills.find(x => x.id === d.id), direct = !!b && !isMe(b.personId) && d.payer === 'other'; closeSheet(); payMany([d.id], { direct }); },
   setpayer: t => { ui.sheet.payer = t.dataset.v; drawSheet(); },
   billics: async () => {
@@ -1869,6 +1934,7 @@ document.addEventListener('input', e => {
   else if (b === 'gpamt') { ui.sheet.amount = fmtMoney(); const e = $('#gpres'); if (e) e.innerHTML = gPrev(ui.sheet); }
   else if (b === 'cekper') { ui.sheet.per = fmtMoney(); const e = $('#cekres'); if (e) e.innerHTML = cekHTML(ui.sheet); }
   else if (b === 'ceknote') ui.sheet.note = t.value;
+  else if (b === 'ccamt') { ui.sheet.amount = fmtMoney(); const e = $('#ccres'); if (e) e.innerHTML = cocokHTML(ui.sheet); }
   else if (b === 'focusx') { const n = digits(t.value); t.value = n ? fmtNum(n) : ''; const f = focusGet() || {}; f.extra = n; focusSet(f); const rows = sisaRows(false), r = rows.find(x => x.appId === f.appId) || rows.slice().sort((a, b) => a.left - b.left)[0]; if (r) { const e = $('#focusres'); if (e) { const tmp = document.createElement('div'); tmp.innerHTML = focusHTML(rows); const nr = tmp.querySelector('#focusres'); if (nr) e.innerHTML = nr.innerHTML; } } }
   else if (b === 'bq') { ui.bq = t.value; ui.bqFocus = true; render(); }
   else if (b === 'shp0' || b === 'shp1' || b === 'shp2') { const v = t.value.replace(/\D/g, '').slice(0, 4); t.value = v; ui.sheet['p' + b.slice(3)] = v; }
