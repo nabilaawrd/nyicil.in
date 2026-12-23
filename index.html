@@ -249,7 +249,7 @@ button.tnode{background:none;border:0;color:inherit;padding:0;cursor:pointer;fon
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <script src="config.js?v=20261208b"></script>
-<script>window.NYICIL_BUILD="1798013798";</script></head>
+<script>window.NYICIL_BUILD="1798016151";</script></head>
 <body>
 <div id="app"><div id="banner"></div><main id="view"></main></div>
 <nav id="nav"><div id="navin"></div></nav>
@@ -694,14 +694,14 @@ function tagihMsg(pid, items) {
   const p = personOf(pid), grp = {}, order = [];
   let total = 0, paid = 0;
   items.forEach(c => {
-    const full = c.full != null ? c.full : c.amount, pd = c.reimbursed ? full : Math.min(full, c.got || 0), k = c.date + '|' + c.appId;
+    const full = c.full != null ? c.full : c.amount, pd = c.reimbursed ? full : Math.min(full, c.got || 0), k = c.date + '|' + c.appId + '|' + (c.ins || '');
     total += full; paid += pd;
-    if (!grp[k]) { grp[k] = { date: c.date, appId: c.appId, sum: 0 }; order.push(k); }
+    if (!grp[k]) { grp[k] = { date: c.date, appId: c.appId, ins: c.ins || '', sum: 0 }; order.push(k); }
     grp[k].sum += full;
   });
   order.sort();
   const months = Array.from(new Set(items.map(c => c.date.slice(0, 7)))), mname = months.length === 1 ? ' ' + MONF[+months[0].slice(5) - 1] : '';
-  const lines = order.map(k => { const g = grp[k], d = parseD(g.date); return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + appOf(g.appId).name + ': ' + rp(g.sum); });
+  const lines = order.map(k => { const g = grp[k], d = parseD(g.date); return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + appOf(g.appId).name + (g.ins ? ' (cicilan ' + g.ins + ')' : '') + ': ' + rp(g.sum); });
   const open = items.filter(c => !c.reimbursed && (c.full != null ? c.full : c.amount) - (c.got || 0) > 0).map(c => c.date).sort(), first = open[0], t = todayISO();
   const sisa = total - paid;
   let h = 'Halo ' + p.name + ' 👋\nIni tagihan' + mname + ' kamu:\n\n' + lines.join('\n') + '\n\n';
@@ -1691,7 +1691,8 @@ const A = {
     const pid = t.dataset.id, m = t.dataset.m;
     const items = m ? recapRows(pid, m).filter(r => r.src) : claims().filter(c => c.personId === pid);
     if (!items.some(c => !c.reimbursed)) return toast('Tidak ada yang perlu ditagih.');
-    ui.tagihItems = items.map(c => ({ src: c.src, appId: c.appId, note: c.note || '', label: c.label, amount: c.amount, full: m ? c.amount : c.amount + (c.got || 0), got: c.got || 0, reimbursed: !!c.reimbursed, date: c.date }));
+    const insOf = c => { const x = c.x || (c.src === 'bill' ? S.bills.find(b => b.id === c.id) : S.hist.find(h => h.id === c.id)); if (x && x.kind !== 'hist' && x.instTotal > 1) return x.inst + '/' + x.instTotal; const mm = /(\d+)\s*\/\s*(\d+)/.exec(c.label || ''); return mm && +mm[2] > 1 ? mm[1] + '/' + mm[2] : ''; };
+    ui.tagihItems = items.map(c => ({ ins: insOf(c), src: c.src, appId: c.appId, note: c.note || '', label: c.label, amount: c.amount, full: m ? c.amount : c.amount + (c.got || 0), got: c.got || 0, reimbursed: !!c.reimbursed, date: c.date }));
     openSheet('pesan', pid);
   },
   reimbmonth: t => {
