@@ -249,7 +249,7 @@ button.tnode{background:none;border:0;color:inherit;padding:0;cursor:pointer;fon
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <script src="config.js?v=20261208b"></script>
-<script>window.NYICIL_BUILD="1797856988";</script></head>
+<script>window.NYICIL_BUILD="1798013798";</script></head>
 <body>
 <div id="app"><div id="banner"></div><main id="view"></main></div>
 <nav id="nav"><div id="navin"></div></nav>
@@ -499,8 +499,8 @@ function monthScope() {
 }
 function claims() {
   const out = [];
-  S.bills.forEach(b => { if (!isMe(b.personId) && !b.reimbursed) out.push({ src: 'bill', id: b.id, personId: b.personId, appId: b.appId, amount: owed(b) - gotAmt(b), label: billLabel(b), note: b.note || '', date: b.due, late: b.due < todayISO() && remaining(b) > 0, paidByMe: remaining(b) === 0, age: null }); });
-  S.hist.forEach(h => { if (!isMe(h.personId) && !h.reimbursed) out.push({ src: 'hist', id: h.id, personId: h.personId, appId: h.appId, amount: (h.claim != null ? h.claim : h.amount) - Math.min(h.claim != null ? h.claim : h.amount, h.got || 0), label: h.label, note: h.note || '', date: h.date, late: false, paidByMe: true, age: diffDays(todayISO(), h.date) }); });
+  S.bills.forEach(b => { if (!isMe(b.personId) && !b.reimbursed) out.push({ src: 'bill', id: b.id, personId: b.personId, appId: b.appId, amount: owed(b) - gotAmt(b), got: gotAmt(b), label: billLabel(b), note: b.note || '', date: b.due, late: b.due < todayISO() && remaining(b) > 0, paidByMe: remaining(b) === 0, age: null }); });
+  S.hist.forEach(h => { if (!isMe(h.personId) && !h.reimbursed) out.push({ src: 'hist', id: h.id, personId: h.personId, appId: h.appId, amount: (h.claim != null ? h.claim : h.amount) - Math.min(h.claim != null ? h.claim : h.amount, h.got || 0), got: Math.min(h.claim != null ? h.claim : h.amount, h.got || 0), label: h.label, note: h.note || '', date: h.date, late: false, paidByMe: true, age: diffDays(todayISO(), h.date) }); });
   return out;
 }
 const fronted = b => Math.max(0, (b.paid || 0) - (b.paidOther || 0));
@@ -691,9 +691,24 @@ function recapRows(pid, mk) {
   return out.sort((a, b) => a.date < b.date ? -1 : 1);
 }
 function tagihMsg(pid, items) {
-  const p = personOf(pid), total = items.reduce((s, c) => s + c.amount, 0);
-  const lines = items.map(c => '• ' + appOf(c.appId).name + (c.note ? ' (' + c.note + ')' : '') + ', ' + c.label + ': ' + rp(c.amount) + (c.src === 'hist' ? ', sudah kubayar ' : ', jatuh tempo ') + shortD(c.date));
-  return 'Halo ' + p.name + ', ini tagihan yang aku talangi buat kamu:\n' + lines.join('\n') + '\nTotal: ' + rp(total) + '\nTolong diganti ke aku ya. Makasih!';
+  const p = personOf(pid), grp = {}, order = [];
+  let total = 0, paid = 0;
+  items.forEach(c => {
+    const full = c.full != null ? c.full : c.amount, pd = c.reimbursed ? full : Math.min(full, c.got || 0), k = c.date + '|' + c.appId;
+    total += full; paid += pd;
+    if (!grp[k]) { grp[k] = { date: c.date, appId: c.appId, sum: 0 }; order.push(k); }
+    grp[k].sum += full;
+  });
+  order.sort();
+  const months = Array.from(new Set(items.map(c => c.date.slice(0, 7)))), mname = months.length === 1 ? ' ' + MONF[+months[0].slice(5) - 1] : '';
+  const lines = order.map(k => { const g = grp[k], d = parseD(g.date); return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + appOf(g.appId).name + ': ' + rp(g.sum); });
+  const open = items.filter(c => !c.reimbursed && (c.full != null ? c.full : c.amount) - (c.got || 0) > 0).map(c => c.date).sort(), first = open[0], t = todayISO();
+  const sisa = total - paid;
+  let h = 'Halo ' + p.name + ' 👋\nIni tagihan' + mname + ' kamu:\n\n' + lines.join('\n') + '\n\n';
+  h += paid > 0 ? 'Total: ' + rp(total) + '\nSudah dibayar: ' + rp(paid) + '\n*Sisa: ' + rp(sisa) + '*' : '*Total: ' + rp(total) + '*';
+  if (first) { const d = parseD(first), ds = d.getDate() + ' ' + MON[d.getMonth()]; h += '\n\n' + (first < t ? 'Sudah lewat *' + ds + '*, ditunggu secepatnya ya. Makasih! 🙏' : 'Paling lambat *' + ds + '* ya. Makasih! 🙏'); }
+  else h += '\n\nMakasih! 🙏';
+  return h;
 }
 
 /* ===== views ===== */
@@ -1674,9 +1689,9 @@ const A = {
   tagih: t => {
     if (!guard()) return;
     const pid = t.dataset.id, m = t.dataset.m;
-    const items = m ? recapRows(pid, m).filter(r => r.src && !r.reimbursed) : claims().filter(c => c.personId === pid);
-    if (!items.length) return toast('Tidak ada yang perlu ditagih.');
-    ui.tagihItems = items.map(c => ({ src: c.src, appId: c.appId, note: c.note || '', label: c.label, amount: c.amount, date: c.date }));
+    const items = m ? recapRows(pid, m).filter(r => r.src) : claims().filter(c => c.personId === pid);
+    if (!items.some(c => !c.reimbursed)) return toast('Tidak ada yang perlu ditagih.');
+    ui.tagihItems = items.map(c => ({ src: c.src, appId: c.appId, note: c.note || '', label: c.label, amount: c.amount, full: m ? c.amount : c.amount + (c.got || 0), got: c.got || 0, reimbursed: !!c.reimbursed, date: c.date }));
     openSheet('pesan', pid);
   },
   reimbmonth: t => {
